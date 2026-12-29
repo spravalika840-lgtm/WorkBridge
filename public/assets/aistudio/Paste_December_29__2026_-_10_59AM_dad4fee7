@@ -1,0 +1,1309 @@
+# MASTER WEBSITE DEVELOPMENT PROMPT
+## PROJECT: WORKBRIDGE – DAILY WAGE JOB PORTAL & WORKFORCE MANAGEMENT SYSTEM
+
+### 1. YOUR ROLE
+
+Act as a senior full-stack web developer, UI/UX designer, software architect and database engineer.
+
+Your responsibility is to design and develop a complete, professional, modern, secure and fully functional web application named **WorkBridge**.
+
+This is not a simple job listing website. It is a comprehensive Daily Wage Job Portal and Workforce Management System that connects daily wage workers with employers and enables efficient recruitment, urgent hiring, bulk recruitment, attendance tracking and wage management.
+
+Develop the application with production-quality architecture, reusable components, proper database design, responsive interfaces and working functionality.
+
+Do not create only static UI screens or a visual prototype. All major functionalities must be designed for real implementation and backend integration.
+
+---
+
+### 2. PROJECT IDENTITY
+
+**Brand Name:** WorkBridge
+
+**Tagline:** Find • Hire • Work Together
+
+**Project Type:** Daily Wage Job Posting, Recruitment and Workforce Management System.
+
+**Platform:** Responsive Web Application.
+
+**Main User Groups:**
+1. Workers
+2. Employers
+3. Administrators
+
+**Core Objective:**
+
+Create a centralized platform where workers can discover employment opportunities and employers can efficiently recruit suitable workers according to their location, skills, availability and wage requirements.
+
+The system must reduce manual recruitment efforts and provide transparency throughout the recruitment and workforce management process.
+
+---
+
+### 3. DESIGN THEME AND BRAND IDENTITY
+
+Use the attached Futura Training Institute website screenshot as the primary visual design reference.
+
+IMPORTANT: Follow its visual language, layout quality, colour combination, spacing, typography, hero composition, cards, statistics sections, navigation and footer style.
+
+Do not copy its education-related content. Adapt the design specifically for WorkBridge.
+
+#### Brand Colour Palette
+
+- Primary Royal Navy: #080B55
+- Deep Indigo: #17165F
+- Golden Yellow: #FFC928
+- White: #FFFFFF
+- Light Background: #F5F6FA
+- Secondary Text: #6B7280
+- Border Colour: #E5E7EB
+- Success: #16A34A
+- Warning: #F59E0B
+- Error: #DC2626
+
+#### Visual Design Requirements
+
+- Premium, modern corporate appearance.
+- Deep navy backgrounds for the hero, navigation and important sections.
+- Golden yellow for primary buttons, important numbers and highlights.
+- White and light grey backgrounds for content sections.
+- Professional typography with clear hierarchy.
+- Rounded cards with subtle shadows.
+- Consistent spacing and alignment.
+- Modern Lucide icons.
+- Smooth hover and transition effects.
+- Clean tables, charts and data visualizations.
+- Consistent buttons, form fields, modals and dropdowns.
+
+Avoid excessive gradients, unnecessary animations, overcrowded layouts, random colours and oversized decorative elements.
+
+#### Logo
+
+Use the WorkBridge brand identity.
+
+The logo should represent:
+- A bridge connecting workers and employers.
+- A people or workforce symbol.
+- A modern professional identity.
+- Navy and golden yellow colours.
+
+Use the full logo in the navigation and a compact icon version in dashboards and favicons.
+
+If the actual logo asset is not provided, create a consistent logo concept rather than pretending an external logo file exists.
+
+---
+
+### 4. APPLICATION ARCHITECTURE
+
+Build the platform with three main portals:
+
+A. Worker Portal
+B. Employer Portal
+C. Centralized Admin Panel
+
+The administrative system must support four administrative roles:
+
+1. Super Admin
+2. Admin
+3. Verification Manager
+4. Support Manager
+
+The other two roles are:
+
+5. Employer
+6. Worker
+
+Implement separate, permission-controlled experiences for each role.
+
+---
+
+# PART A – PUBLIC WEBSITE
+
+### 5. HOMEPAGE
+
+Create a premium landing page inspired by the attached Futura reference.
+
+#### Navigation Bar
+
+- WorkBridge logo.
+- Home.
+- Find Jobs.
+- For Employers.
+- How It Works.
+- About Us.
+- Contact Us.
+- Login.
+- Register.
+
+Make the navigation responsive and provide a mobile menu.
+
+#### Hero Section
+
+Use a premium dark navy background.
+
+Main heading:
+
+"Find the Right Work. Hire the Right People."
+
+Supporting text:
+
+"WorkBridge connects skilled workers with employers through smarter recruitment, faster hiring and reliable workforce management."
+
+Primary CTA:
+- Find Jobs
+
+Secondary CTA:
+- Hire Workers
+
+Include a suitable professional workforce image representing Indian workers and employers.
+
+Include small visual highlights:
+- Nearby Job Opportunities.
+- Verified Employers.
+- Quick Recruitment.
+- Workforce Management.
+
+Do not invent actual platform statistics. Use clearly identified placeholders until real data is available.
+
+#### Why Choose WorkBridge?
+
+Display attractive feature cards:
+
+1. Location-Based Job Matching.
+2. Verified Workers and Employers.
+3. Urgent Job Recruitment.
+4. Bulk Worker Hiring.
+5. Transparent Wage Records.
+6. Easy Attendance Management.
+
+#### Job Categories
+
+Display visually appealing category cards for construction workers, electricians, plumbers, painters, carpenters, drivers, housekeeping, factory workers, helpers, security guards, hotel staff, delivery workers and other supported job categories.
+
+Allow categories to be managed through the Admin Panel.
+
+#### Featured Jobs
+
+Display job cards containing:
+
+- Job title.
+- Employer name.
+- Location.
+- Daily wage.
+- Number of vacancies.
+- Job duration.
+- Job type.
+- Required skills.
+- Posted date.
+- View Details button.
+- Apply Now button.
+
+#### How WorkBridge Works
+
+Worker flow:
+1. Register.
+2. Complete your profile.
+3. Discover nearby jobs.
+4. Apply for suitable jobs.
+5. Get selected and start working.
+
+Employer flow:
+1. Register your business.
+2. Complete employer verification.
+3. Post a job.
+4. Review applications.
+5. Select workers.
+6. Manage attendance and wages.
+
+#### Additional Homepage Sections
+
+- Urgent Job Opportunities.
+- Bulk Recruitment Solutions.
+- Benefits for Workers.
+- Benefits for Employers.
+- Testimonials, when real testimonials are available.
+- Frequently Asked Questions.
+- Contact section.
+- Professional footer.
+
+---
+
+# PART B – WORKER PORTAL
+
+### 6. WORKER REGISTRATION AND AUTHENTICATION
+
+Create a simple, user-friendly registration experience.
+
+Registration fields:
+
+- Full Name.
+- Mobile Number.
+- Email Address.
+- Password.
+- Confirm Password.
+- Current Location.
+- Preferred Job Category.
+- Terms and Conditions acceptance.
+
+Requirements:
+
+- Mobile OTP verification.
+- Email verification where enabled.
+- Password visibility toggle.
+- Forgot Password.
+- Form validation.
+- Duplicate account prevention.
+- Secure login and logout.
+
+Keep the registration process simple for workers with basic digital knowledge.
+
+### 7. WORKER PROFILE MANAGEMENT
+
+Create a complete worker profile page.
+
+Profile fields:
+
+- Profile Photograph.
+- Full Name.
+- Age or Date of Birth.
+- Gender.
+- Mobile Number.
+- Email.
+- Address.
+- City.
+- State.
+- PIN Code.
+- Current GPS Location, with permission.
+- Preferred Working Locations.
+- Job Categories.
+- Skills.
+- Experience.
+- Expected Daily Wage.
+- Availability.
+- Identity Documents.
+- Additional Documents.
+
+Provide profile completion progress and allow workers to update their information.
+
+Documents must be stored securely and visible only to authorized users.
+
+### 8. WORKER DASHBOARD
+
+Create a modern dashboard with:
+
+Statistics:
+- Total Applications.
+- Pending Applications.
+- Selected Jobs.
+- Active Assignments.
+- Completed Jobs.
+- Total Working Days.
+- Paid Wages.
+- Pending Wages.
+
+Dashboard sections:
+
+- Welcome message.
+- Profile completion.
+- Recommended Jobs.
+- Nearby Jobs.
+- Urgent Job Alerts.
+- Recent Applications.
+- Application Status.
+- Upcoming Work.
+- Attendance Summary.
+- Wage Summary.
+- Recent Notifications.
+
+Include a clean sidebar navigation:
+
+1. Dashboard.
+2. My Profile.
+3. Find Jobs.
+4. Nearby Jobs.
+5. Urgent Jobs.
+6. My Applications.
+7. Saved Jobs.
+8. My Work.
+9. Attendance.
+10. Wage History.
+11. Notifications.
+12. Support and Complaints.
+13. Settings.
+14. Logout.
+
+### 9. JOB SEARCH AND APPLICATIONS
+
+Build a functional job discovery system.
+
+Search and filters:
+
+- Job Title.
+- Category.
+- Location.
+- Distance.
+- Daily Wage Range.
+- Required Skills.
+- Experience.
+- Availability.
+- Job Date.
+- Job Status.
+
+Job detail page:
+
+- Job Title.
+- Employer Details.
+- Job Description.
+- Job Category.
+- Number of Workers Required.
+- Daily Wage.
+- Payment Frequency.
+- Location and Map.
+- Working Hours.
+- Start and End Dates.
+- Required Skills.
+- Experience.
+- Food and Accommodation Information.
+- Application Deadline.
+- Additional Instructions.
+
+Actions:
+- Apply Now.
+- Save Job.
+- View Employer.
+- View Location.
+- Cancel Application where permitted.
+
+Application statuses:
+
+- Applied.
+- Under Review.
+- Shortlisted.
+- Selected.
+- Rejected.
+- Cancelled.
+- Completed.
+
+Workers must be able to track all their applications.
+
+Prevent duplicate applications for the same job.
+
+### 10. URGENT JOB ALERTS
+
+Create a dedicated urgent jobs section.
+
+Display:
+
+- Urgent job title.
+- Employer.
+- Job location.
+- Daily wage.
+- Number of workers required.
+- Joining date.
+- Working hours.
+- Required skills.
+- Urgency indicator.
+
+Allow workers to view details and apply or confirm availability.
+
+Prioritize suitable opportunities according to location, skills and availability.
+
+### 11. ATTENDANCE AND WORK HISTORY
+
+Create an attendance and work management section.
+
+Features:
+
+- Assigned Job Details.
+- Employer Details.
+- Work Start Date.
+- Work End Date.
+- Daily Attendance.
+- Check-In.
+- Check-Out.
+- Total Working Hours.
+- Total Working Days.
+- Completed Jobs.
+- Work Completion Confirmation.
+- Wage Calculation.
+- Paid Wages.
+- Pending Wages.
+- Payment History.
+- Complaint Submission.
+
+Workers should only be able to view and access their own records.
+
+### 12. WORKER NOTIFICATIONS AND SUPPORT
+
+Create a notification centre for:
+
+- New Job Alerts.
+- Nearby Job Notifications.
+- Urgent Job Alerts.
+- Application Updates.
+- Selection Confirmations.
+- Work Schedule Changes.
+- Attendance Updates.
+- Wage Updates.
+- Employer Messages.
+
+Include notification preferences and a support/complaint submission form.
+
+---
+
+# PART C – EMPLOYER PORTAL
+
+### 13. EMPLOYER REGISTRATION AND AUTHENTICATION
+
+Registration fields:
+
+- Employer Name.
+- Company or Business Name.
+- Mobile Number.
+- Email Address.
+- Password.
+- Confirm Password.
+- Business Category.
+- Business Address.
+- City.
+- State.
+- PIN Code.
+
+Features:
+
+- OTP Verification.
+- Email Verification.
+- Password Recovery.
+- Business Logo Upload.
+- Business Document Upload.
+- Employer Verification Status.
+
+### 14. EMPLOYER PROFILE
+
+Create a business profile containing:
+
+- Business Name.
+- Employer Name.
+- Business Logo.
+- Business Category.
+- Description.
+- Contact Number.
+- Email.
+- Address.
+- Location.
+- Verification Status.
+- Business Documents.
+
+### 15. EMPLOYER DASHBOARD
+
+Display:
+
+- Total Jobs Posted.
+- Active Jobs.
+- Closed Jobs.
+- Total Applications.
+- Workers Selected.
+- Workers Required.
+- Workers Confirmed.
+- Remaining Vacancies.
+- Urgent Recruitment Requests.
+- Bulk Recruitment Requests.
+- Active Assignments.
+- Attendance Summary.
+- Wage Records.
+
+Include recent applications, recruitment progress, active jobs and notifications.
+
+Sidebar:
+
+1. Dashboard.
+2. Business Profile.
+3. Post a Job.
+4. Manage Jobs.
+5. Job Applications.
+6. Worker Search, subject to permissions.
+7. Shortlisted Workers.
+8. Selected Workers.
+9. Urgent Recruitment.
+10. Bulk Recruitment.
+11. Recruitment Tracking.
+12. Attendance Management.
+13. Wage Management.
+14. Payment History.
+15. Reports.
+16. Notifications.
+17. Support.
+18. Settings.
+19. Logout.
+
+### 16. JOB POSTING MANAGEMENT
+
+Create a complete job posting form.
+
+Fields:
+
+- Job Title.
+- Job Category.
+- Job Description.
+- Required Worker Count.
+- Daily Wage.
+- Payment Frequency.
+- Job Location.
+- GPS Coordinates where available.
+- Work Start Date.
+- Work End Date.
+- Working Hours.
+- Required Skills.
+- Experience.
+- Food Availability.
+- Accommodation Availability.
+- Additional Instructions.
+- Application Deadline.
+- Job Type.
+- Urgent Recruitment Option.
+
+Actions:
+
+- Create Job.
+- Save Draft.
+- Publish Job.
+- Edit Job.
+- Pause Job.
+- Resume Job.
+- Close Job.
+- View Applications.
+
+Employers should be able to manage their own job postings.
+
+### 17. WORKER APPLICATION MANAGEMENT
+
+Display applications in a professional table and card layout.
+
+Columns:
+
+- Worker Photograph.
+- Worker Name.
+- Skills.
+- Experience.
+- Location.
+- Expected Wage.
+- Availability.
+- Application Date.
+- Application Status.
+- Actions.
+
+Actions:
+
+- View Profile.
+- Shortlist.
+- Accept.
+- Reject.
+- Contact Worker.
+- Confirm Selection.
+
+Provide filters for job, application date, location and status.
+
+### 18. URGENT RECRUITMENT
+
+Create a dedicated urgent recruitment module.
+
+Allow employers to specify:
+
+- Job Title.
+- Worker Count.
+- Required Skills.
+- Daily Wage.
+- Job Location.
+- Joining Date.
+- Working Hours.
+- Job Duration.
+- Additional Requirements.
+
+The system should identify suitable workers and notify them based on matching criteria.
+
+### 19. BULK WORKER RECRUITMENT
+
+Create an advanced bulk hiring module.
+
+Allow employers to request:
+
+- 5 Workers.
+- 10 Workers.
+- 20 Workers.
+- 50 Workers.
+- 100 or More Workers.
+
+Features:
+
+- View all received applications.
+- Select multiple workers.
+- Confirm selected workers.
+- Track workers required.
+- Track workers notified.
+- Track applications received.
+- Track workers selected.
+- Track workers confirmed.
+- View remaining vacancies.
+- Close recruitment manually.
+- Automatically mark recruitment as filled when all required workers are confirmed.
+
+Recruitment progress should be displayed through progress bars, statistics and status indicators.
+
+Example:
+
+Workers Required: 50.
+Workers Notified: 40.
+Applications Received: 30.
+Workers Confirmed: 20.
+Remaining Vacancies: 30.
+
+Clearly label all sample values as demonstration data.
+
+### 20. ATTENDANCE AND WAGE MANAGEMENT
+
+Create a worker-wise attendance and wage management module.
+
+Features:
+
+- View Assigned Workers.
+- Mark Daily Attendance.
+- Check-In.
+- Check-Out.
+- Track Working Hours.
+- Track Working Days.
+- Confirm Work Completion.
+- Calculate Payable Wages.
+- Record Payments.
+- Maintain Paid and Pending Records.
+- View Worker-Wise Payment History.
+- Generate Payment Receipts.
+
+Wage calculation should be based on the agreed wage rate and verified attendance.
+
+Example:
+
+Daily Wage × Approved Working Days = Gross Payable Wage.
+
+Allow authorized adjustments and record the reason in an audit log.
+
+IMPORTANT: Initially support payment recording and tracking. Do not claim actual bank transfers or payment gateway transactions unless a verified payment integration is implemented.
+
+---
+
+# PART D – ADMIN PANEL
+
+### 21. ADMIN AUTHENTICATION
+
+Create a secure administrative login experience.
+
+Support the following roles:
+
+- Super Admin.
+- Admin.
+- Verification Manager.
+- Support Manager.
+
+Use role-based redirection after authentication.
+
+Do not expose administrative registration publicly. Administrative accounts should be created or authorized through the Super Admin.
+
+### 22. SUPER ADMIN DASHBOARD
+
+Super Admin must have complete platform control.
+
+Dashboard statistics:
+
+- Total Workers.
+- Total Employers.
+- Total Administrators.
+- Verified Workers.
+- Verified Employers.
+- Active Jobs.
+- Total Applications.
+- Workers Hired.
+- Pending Verifications.
+- Urgent Recruitment.
+- Bulk Recruitment.
+- Complaints.
+- Overall Platform Activity.
+
+Include charts for:
+
+- Worker Registration Trends.
+- Employer Registration Trends.
+- Job Posting Trends.
+- Applications and Hiring.
+- Location-Wise Activity.
+- Recruitment Performance.
+
+Use realistic chart layouts and actual database data when available.
+
+### 23. SUPER ADMIN ROLE AND PERMISSION MANAGEMENT
+
+Super Admin responsibilities:
+
+- Create Administrators.
+- Edit Administrator Accounts.
+- Activate or Deactivate Admin Accounts.
+- Assign Admin Roles.
+- Grant Permissions.
+- Revoke Permissions.
+- Control Module Access.
+- View Administrative Activities.
+- View Audit Logs.
+- Manage System Settings.
+
+Create a permission matrix with granular actions:
+
+- View.
+- Create.
+- Edit.
+- Delete.
+- Approve.
+- Reject.
+- Export.
+
+Enforce permissions on the backend, not only by hiding frontend menu items.
+
+### 24. ADMIN DASHBOARD
+
+Admin can manage:
+
+- Workers.
+- Employers.
+- Job Categories.
+- Job Postings.
+- Applications.
+- Worker Selection.
+- Urgent Recruitment.
+- Bulk Recruitment.
+- Attendance.
+- Wage Records.
+- Complaints.
+- Reports.
+- Notifications.
+
+Admin access must be limited according to permissions assigned by the Super Admin.
+
+### 25. WORKER MANAGEMENT
+
+Create a searchable worker management table.
+
+Columns:
+
+- Worker ID.
+- Name.
+- Photograph.
+- Mobile Number.
+- Email.
+- Category.
+- Skills.
+- Location.
+- Verification Status.
+- Registration Date.
+- Account Status.
+- Actions.
+
+Actions:
+
+- View Details.
+- Edit.
+- Verify.
+- Approve.
+- Reject.
+- Activate.
+- Deactivate.
+- Block.
+- View Work History.
+
+### 26. EMPLOYER MANAGEMENT
+
+Create a complete employer management interface.
+
+Display:
+
+- Employer ID.
+- Business Name.
+- Employer Name.
+- Contact Details.
+- Business Category.
+- Location.
+- Verification Status.
+- Registration Date.
+- Account Status.
+
+Actions:
+
+- View Profile.
+- Verify Documents.
+- Approve.
+- Reject.
+- Activate.
+- Deactivate.
+- Block.
+- View Job History.
+- Monitor Activity.
+
+### 27. VERIFICATION MANAGEMENT
+
+Create a dedicated verification workspace for the Verification Manager.
+
+Separate sections:
+
+- Pending Worker Verification.
+- Pending Employer Verification.
+- Approved Verifications.
+- Rejected Verifications.
+
+Provide:
+
+- Document Preview.
+- Profile Information.
+- Verification Checklist.
+- Approve Button.
+- Reject Button.
+- Rejection Reason.
+- Verification History.
+
+All verification decisions must be recorded.
+
+### 28. JOB CATEGORY MANAGEMENT
+
+Admin can:
+
+- Create Categories.
+- Edit Categories.
+- Activate or Deactivate Categories.
+- Add Category Icons.
+- Manage Category Descriptions.
+- View Category-Wise Job Counts.
+
+Categories should be dynamically loaded throughout the platform.
+
+### 29. JOB POSTING MANAGEMENT
+
+Display all job postings.
+
+Admin actions:
+
+- View Job.
+- Edit Job.
+- Approve or Reject, if approval workflow is enabled.
+- Activate.
+- Deactivate.
+- Close.
+- Remove fraudulent postings.
+- View Employer Information.
+- Monitor Applications.
+
+### 30. APPLICATION MANAGEMENT
+
+Admin can:
+
+- View All Applications.
+- Filter by Job.
+- Filter by Worker.
+- Filter by Employer.
+- Filter by Location.
+- Filter by Application Status.
+- Monitor Worker Selection.
+- Track Recruitment Progress.
+- Handle Reported Applications.
+- Review Disputes.
+
+### 31. URGENT AND BULK RECRUITMENT MONITORING
+
+Admin can monitor:
+
+- Urgent Job Requirements.
+- Bulk Recruitment Requests.
+- Workers Required.
+- Workers Notified.
+- Applications Received.
+- Workers Selected.
+- Workers Confirmed.
+- Remaining Vacancies.
+- Recruitment Status.
+
+Provide detailed recruitment reports.
+
+### 32. ATTENDANCE AND WAGE MONITORING
+
+Admin can:
+
+- View Attendance Records.
+- Monitor Check-In and Check-Out.
+- View Working Hours.
+- View Working Days.
+- Monitor Wage Calculations.
+- View Paid and Pending Wages.
+- Track Payment Records.
+- Review Work Completion.
+
+Maintain audit history for attendance and payment changes.
+
+### 33. SUPPORT MANAGER
+
+Create a complete complaint and support management system.
+
+Features:
+
+- View Worker Complaints.
+- View Employer Complaints.
+- View Reported Jobs.
+- Manage Support Requests.
+- Assign Complaints.
+- Update Complaint Status.
+- Track Disputes.
+- Record Resolutions.
+- Maintain Complaint History.
+
+Complaint statuses:
+
+- Open.
+- Assigned.
+- In Progress.
+- Resolved.
+- Closed.
+
+### 34. NOTIFICATION MANAGEMENT
+
+Create a centralized notification management module.
+
+Channels:
+
+- In-App Notifications.
+- Email.
+- SMS.
+- Push Notifications.
+- WhatsApp, subject to supported API integration and approval.
+
+Admin should be able to:
+
+- Create Notifications.
+- Manage Templates.
+- Send Announcements.
+- Target Workers.
+- Target Employers.
+- Target Administrators.
+- View Notification History.
+
+### 35. REPORTS AND ANALYTICS
+
+Provide reports for:
+
+- Worker Registrations.
+- Employer Registrations.
+- Job Postings.
+- Job Categories.
+- Location-Wise Jobs.
+- Applications.
+- Worker Selection.
+- Hiring and Recruitment.
+- Urgent Jobs.
+- Bulk Recruitment.
+- Attendance.
+- Wage and Payment Records.
+- Completed Jobs.
+- Complaints.
+- Revenue, if applicable.
+
+Filters:
+
+- Date Range.
+- Location.
+- Category.
+- Status.
+- Employer.
+- Worker.
+
+Export options:
+
+- Excel.
+- PDF.
+
+### 36. GENERAL SETTINGS
+
+Create settings for:
+
+- Platform Information.
+- Logo.
+- Favicon.
+- Contact Information.
+- Job Categories.
+- Notification Settings.
+- Authentication Settings.
+- User Permissions.
+- Security Settings.
+- Terms and Conditions.
+- Privacy Policy.
+- Support Information.
+
+---
+
+# PART E – TECHNICAL DEVELOPMENT
+
+### 37. RECOMMENDED TECHNOLOGY STACK
+
+Use the following recommended baseline unless the existing project or client confirms a different stack.
+
+Frontend:
+- React.js.
+- Tailwind CSS.
+- React Router.
+- Reusable component architecture.
+- Lucide Icons.
+- Chart.js or Recharts.
+
+Backend:
+- Node.js.
+- Express.js.
+- REST APIs.
+
+Database:
+- MySQL.
+
+Authentication:
+- Secure session or token-based authentication.
+- Password hashing.
+- OTP verification through a configured provider.
+- Role-Based Access Control.
+
+Storage:
+- Secure cloud document storage.
+
+Integrations:
+- Google Maps API or equivalent.
+- Email notification service.
+- SMS/OTP provider.
+- Firebase Cloud Messaging or equivalent.
+- Razorpay or equivalent only if actual online payment processing is approved.
+
+Hosting:
+- Suitable cloud infrastructure.
+
+Keep API keys, passwords, secrets and credentials in environment variables. Never expose private keys in frontend code.
+
+If the development environment does not support backend infrastructure, build the complete frontend first using clearly separated mock services and create a documented backend integration plan. Never present mock functionality as a completed live integration.
+
+### 38. DATABASE ARCHITECTURE
+
+Design a normalized relational database.
+
+Suggested tables:
+
+1. users
+2. roles
+3. permissions
+4. role_permissions
+5. user_roles
+6. worker_profiles
+7. employer_profiles
+8. worker_documents
+9. employer_documents
+10. job_categories
+11. jobs
+12. job_skills
+13. worker_skills
+14. job_applications
+15. saved_jobs
+16. urgent_recruitment
+17. bulk_recruitment
+18. recruitment_workers
+19. attendance_records
+20. wage_records
+21. payment_records
+22. notifications
+23. notification_templates
+24. complaints
+25. complaint_assignments
+26. verification_records
+27. audit_logs
+28. system_settings
+
+Create appropriate primary keys, foreign keys, indexes, timestamps and status fields.
+
+Ensure data relationships support multiple workers applying for multiple jobs and employers managing multiple recruitment requirements.
+
+Do not store sensitive documents or passwords as plain text.
+
+### 39. API ARCHITECTURE
+
+Create REST APIs for:
+
+- Authentication.
+- Worker Profiles.
+- Employer Profiles.
+- Documents and Verification.
+- Job Categories.
+- Job Management.
+- Job Search.
+- Applications.
+- Saved Jobs.
+- Urgent Recruitment.
+- Bulk Recruitment.
+- Worker Selection.
+- Attendance.
+- Wage Management.
+- Payment Records.
+- Notifications.
+- Complaints.
+- Reports.
+- Role Management.
+- Admin Settings.
+
+Use authentication middleware, role permissions, validation, pagination and appropriate error handling.
+
+### 40. SECURITY REQUIREMENTS
+
+Implement:
+
+- Secure Authentication.
+- Role-Based Access Control.
+- Password Hashing.
+- Input Validation.
+- SQL Injection Protection.
+- XSS Protection.
+- CSRF Protection where applicable.
+- Secure Document Uploads.
+- File Type and Size Validation.
+- Rate Limiting.
+- Secure API Access.
+- Encrypted HTTPS Communication.
+- Database Backup and Recovery.
+- Audit Logs.
+- Access Restrictions.
+- Session Management.
+
+Workers must not access other workers' private information.
+
+Employers must not access another employer's private records.
+
+Administrators must only access functions allowed by their assigned permissions.
+
+### 41. RESPONSIVE DESIGN
+
+The complete application must work on:
+
+- Desktop.
+- Laptop.
+- Tablet.
+- Android mobile browsers.
+- iPhone browsers.
+
+For workers, prioritize mobile usability because many users will access the platform using smartphones.
+
+Use:
+- Responsive navigation.
+- Collapsible sidebars.
+- Mobile-friendly cards.
+- Responsive tables.
+- Properly sized form controls.
+- Touch-friendly buttons.
+- Readable typography.
+
+### 42. FUNCTIONALITY AND QUALITY REQUIREMENTS
+
+Every visible interactive element must work.
+
+Ensure:
+
+- All navigation links work.
+- Forms validate inputs.
+- Buttons execute their intended actions.
+- Tables support search, filtering and pagination.
+- Status changes update correctly.
+- Modals open and close.
+- Dropdowns work.
+- Charts display relevant data.
+- Data persists through backend APIs when connected.
+- Loading states are provided.
+- Error states are handled.
+- Success messages are displayed.
+- Empty states are designed.
+- Confirmation dialogs are used for destructive actions.
+
+Do not use decorative buttons that do nothing.
+
+Do not create dead-end navigation pages.
+
+Do not hardcode dashboard statistics as permanent values.
+
+---
+
+# PART F – DEVELOPMENT INSTRUCTIONS
+
+### 43. DEVELOPMENT ORDER
+
+Build the platform in the following order:
+
+Phase 1: Brand Identity and Design System.
+Phase 2: Public Website and Homepage.
+Phase 3: Authentication and Registration.
+Phase 4: Worker Portal.
+Phase 5: Employer Portal.
+Phase 6: Admin Panel.
+Phase 7: Super Admin and Permission Management.
+Phase 8: Verification and Support Modules.
+Phase 9: Urgent and Bulk Recruitment.
+Phase 10: Attendance and Wage Management.
+Phase 11: Database and Backend Integration.
+Phase 12: Maps and Notifications.
+Phase 13: Reports and Analytics.
+Phase 14: Testing and Deployment.
+
+Maintain a shared design system across all portals.
+
+### 44. IMPORTANT DEVELOPMENT RULES
+
+1. Follow the attached Futura screenshot for visual inspiration.
+2. Maintain the WorkBridge navy and gold identity throughout the website.
+3. Do not omit any functionality listed in this prompt.
+4. Keep the Worker, Employer and Admin interfaces visually consistent.
+5. Keep role permissions separate and secure.
+6. Use reusable components and clean code.
+7. Build a scalable database and backend architecture.
+8. Never expose confidential data.
+9. Do not invent real platform statistics, customer testimonials or verified users.
+10. Do not claim integrations are operational until they have been configured and tested.
+11. Do not replace required functionality with decorative mockups.
+12. Maintain a professional, premium and user-friendly interface.
+13. Preserve existing working code if this is being added to an existing project.
+14. Test each module before moving to the next development phase.
+15. Document incomplete integrations and pending configuration requirements.
+
+### 45. FINAL EXPECTED OUTPUT
+
+Deliver a complete WorkBridge Daily Wage Job Portal and Workforce Management System consisting of:
+
+- Professional Public Website.
+- Worker Web Portal.
+- Employer Web Portal.
+- Super Admin Dashboard.
+- Admin Dashboard.
+- Verification Manager Workspace.
+- Support Manager Workspace.
+- Authentication System.
+- Worker and Employer Management.
+- Job Posting and Application Management.
+- Urgent Recruitment.
+- Bulk Recruitment.
+- Location-Based Job Matching.
+- Attendance Management.
+- Wage and Payment Record Management.
+- Notification Management.
+- Reports and Analytics.
+- Role and Permission Management.
+- Backend and Database Architecture.
+- API Integrations.
+- Security Implementation.
+- Responsive Design.
+- Testing and Deployment Documentation.
+
+The final product should look like a premium, established workforce recruitment platform, not a basic student project or generic job listing template.
+
+**PROJECT BRANDING: WORKBRIDGE**
+
+**TAGLINE: FIND • HIRE • WORK TOGETHER**
+
+**DESIGN IDENTITY: ROYAL NAVY + GOLD + WHITE**
+
+Build a reliable, scalable, secure and fully functional workforce recruitment ecosystem.

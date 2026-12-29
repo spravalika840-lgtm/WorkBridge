@@ -1,0 +1,72 @@
+@import "tailwindcss";
+
+@theme {
+  --color-navy: #080B55;
+  --color-indigo-deep: #17165F;
+  --color-gold: #FFC928;
+  --color-gold-hover: #F0B810;
+  --color-canvas: #F5F6FA;
+  --color-surface: #FFFFFF;
+  --color-ink: #0F172A;
+  --color-muted: #6B7280;
+  --color-line: #E5E7EB;
+  --color-ok: #16A34A;
+  --color-warn: #F59E0B;
+  --color-err: #DC2626;
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    color: #0F172A;
+    background-color: #F5F6FA;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid #FFC928;
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Print receipt / PDF report formatting */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #FFFFFF !important;
+  }
+}
+
+/* Subtle navy orbital arcs inspired by hero reference */
+.hero-navy-surface {
+  background: radial-gradient(circle at 74% 48%, rgba(255, 201, 40, 0.16) 0%, rgba(23, 22, 95, 0.96) 36%, #080B55 72%);
+}
+
+.band-navy-surface {
+  background: linear-gradient(120deg, #080B55 0%, #17165F 52%, #080B55 100%);
+}

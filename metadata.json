@@ -1,0 +1,6 @@
+{
+  "name": "WorkBridge",
+  "description": "Find • Hire • Work Together — Daily Wage Job Portal and Workforce Management System connecting workers, employers, and platform administrators.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
