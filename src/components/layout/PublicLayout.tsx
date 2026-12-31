@@ -6,6 +6,7 @@ import { LanguageSelect } from '../ui/SessionControls.tsx';
 import { useAuth } from '../../context/AuthContext.tsx';
 import { useLanguage } from '../../context/LanguageContext.tsx';
 import { getDashboardPathForRole } from '../../lib/api.ts';
+import { EntryPopup } from '../EntryPopup.tsx';
 
 const NAV_LINKS = [
   { key: 'nav.home', to: '/' },
@@ -34,6 +35,7 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F5F6FA]">
+      <EntryPopup />
       {/* Royal Navy Sticky Header */}
       <header className="sticky top-0 z-40 bg-[#080B55] border-b border-white/10">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
@@ -213,6 +215,16 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
               <li>
                 <Link to="/find-jobs?bulk=true" className="hover:text-[#FFC928] transition-colors">
                   {t('footer.bulkRecruitment')}
+                </Link>
+              </li>
+              <li>
+                <Link to="/support-manager/login" className="hover:text-[#FFC928] transition-colors">
+                  {t('footer.supportSignIn')}
+                </Link>
+              </li>
+              <li>
+                <Link to="/verification-manager/login" className="hover:text-[#FFC928] transition-colors">
+                  {t('footer.verificationSignIn')}
                 </Link>
               </li>
               <li>

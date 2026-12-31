@@ -17,12 +17,15 @@ import {
   LogOut,
   MessageSquare,
   Settings,
+  ShieldAlert,
   ShieldCheck,
   User,
   UserCog,
   Users,
   Wallet,
 } from 'lucide-react';
+import { SupportMonitoringPanel } from '../../components/SupportMonitoringPanel.tsx';
+import { ActivityMonitoringPanel } from '../../components/ActivityMonitoringPanel.tsx';
 import {
   Bar,
   BarChart,
@@ -68,6 +71,7 @@ import { LanguageSelect } from '../../components/ui/SessionControls.tsx';
 import { apiFetch, downloadCsvFile, formatDate, formatINR, getDashboardPathForRole, getRoleLabel, hasClientPermission } from '../../lib/api.ts';
 import { useAuth } from '../../context/AuthContext.tsx';
 import { useLanguage } from '../../context/LanguageContext.tsx';
+import { DynText } from '../../lib/dynamicTranslator.tsx';
 
 interface AdminDashData {
   stats: Record<string, number>;
@@ -86,15 +90,12 @@ export function AdminPortal() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const isSuperAdmin = user?.role === 'super_admin';
+  const canViewActivityLogs = isSuperAdmin || user?.role === 'admin';
   const canViewDashboard = isSuperAdmin || hasClientPermission(user, 'dashboard', 'view');
 
   const defaultTab = canViewDashboard
     ? 'dashboard'
-    : user?.role === 'verification_manager'
-      ? 'verifications'
-      : user?.role === 'support_manager'
-        ? 'complaints'
-        : 'profile';
+    : 'profile';
 
   const [section, setSection] = useState(defaultTab);
   const [dash, setDash] = useState<AdminDashData | null>(null);
@@ -220,10 +221,6 @@ export function AdminPortal() {
         const res = await apiFetch<{ employers: typeof employers }>('/api/admin/employers');
         setEmployers(res.employers);
       }
-      if (hasClientPermission(user, 'verifications', 'view')) {
-        const res = await apiFetch<NonNullable<typeof verifData>>('/api/admin/verifications');
-        setVerifData(res);
-      }
       const catRes = await apiFetch<{ categories: JobCategory[] }>('/api/categories');
       setCategories(catRes.categories);
       if (hasClientPermission(user, 'jobs', 'view')) {
@@ -242,25 +239,18 @@ export function AdminPortal() {
         const res = await apiFetch<NonNullable<typeof attWages>>('/api/admin/attendance-wages');
         setAttWages(res);
       }
-      if (hasClientPermission(user, 'complaints', 'view')) {
-        const res = await apiFetch<{ complaints: ComplaintItem[]; supportStaff: typeof supportStaff }>('/api/admin/complaints');
-        setComplaints(res.complaints);
-        setSupportStaff(res.supportStaff);
-      }
       if (hasClientPermission(user, 'notifications', 'view')) {
         const res = await apiFetch<NonNullable<typeof notifData>>('/api/admin/notifications');
         setNotifData(res);
       }
       if (isSuperAdmin) {
-        const [rRes, admRes, logRes, setRes] = await Promise.all([
+        const [rRes, admRes, setRes] = await Promise.all([
           apiFetch<NonNullable<typeof rolesData>>('/api/admin/roles'),
           apiFetch<{ admins: PublicUser[] }>('/api/admin/admins'),
-          apiFetch<{ logs: AuditLogItem[] }>('/api/admin/audit-logs'),
           apiFetch<{ settings: SystemSettings }>('/api/admin/settings'),
         ]);
         setRolesData(rRes);
         setAdmins(admRes.admins);
-        setAuditLogs(logRes.logs);
         setSettings(setRes.settings);
       }
     } catch (err) {
@@ -282,9 +272,6 @@ export function AdminPortal() {
     ...(hasClientPermission(user, 'employers', 'view')
       ? [{ id: 'employers', label: t('admin.employers'), icon: Building2 }]
       : []),
-    ...(hasClientPermission(user, 'verifications', 'view')
-      ? [{ id: 'verifications', label: t('admin.verifications'), icon: ShieldCheck, badge: dash?.stats.pendingVerifications }]
-      : []),
     ...(hasClientPermission(user, 'categories', 'view') || isSuperAdmin
       ? [{ id: 'categories', label: t('admin.categories'), icon: FolderKanban }]
       : []),
@@ -300,19 +287,19 @@ export function AdminPortal() {
     ...(hasClientPermission(user, 'attendance_wages', 'view')
       ? [{ id: 'attendance-wages', label: t('admin.attendance_wages'), icon: Wallet }]
       : []),
-    ...(hasClientPermission(user, 'complaints', 'view')
-      ? [{ id: 'complaints', label: t('admin.complaints'), icon: MessageSquare, badge: dash?.stats.openComplaints }]
-      : []),
     ...(hasClientPermission(user, 'notifications', 'view')
       ? [{ id: 'notifications', label: t('admin.notifications'), icon: Bell }]
       : []),
     ...(hasClientPermission(user, 'reports', 'view')
       ? [{ id: 'reports', label: t('admin.reports'), icon: BarChart3 }]
       : []),
+    ...(canViewActivityLogs
+      ? [{ id: 'audit-logs', label: 'Activity Monitoring', icon: CheckSquare }]
+      : []),
     ...(isSuperAdmin
       ? [
+          { id: 'support_monitoring', label: t('admin.support_monitoring'), icon: ShieldAlert },
           { id: 'roles', label: t('admin.roles'), icon: UserCog },
-          { id: 'audit-logs', label: t('admin.audit'), icon: CheckSquare },
           { id: 'settings', label: t('admin.settings'), icon: Settings },
         ]
       : []),
@@ -508,7 +495,10 @@ export function AdminPortal() {
     }
   };
 
-  const handleAdminQuickStatus = async (admin: PublicUser, accountStatus: 'active' | 'inactive' | 'suspended') => {
+  const handleAdminQuickStatus = async (
+    admin: PublicUser,
+    accountStatus: 'active' | 'inactive' | 'suspended' | 'rejected',
+  ) => {
     try {
       await apiFetch(`/api/admin/admins/${admin.id}`, {
         method: 'PATCH',
@@ -517,7 +507,7 @@ export function AdminPortal() {
       setFeedback({
         msg:
           accountStatus === 'active'
-            ? `Access restored for ${admin.fullName}.`
+            ? `Access approved/restored for ${admin.fullName}.`
             : `Access updated to ${accountStatus} and active sessions invalidated for ${admin.fullName}.`,
         type: 'success',
       });
@@ -665,10 +655,10 @@ export function AdminPortal() {
                       <tr key={w.id}>
                         <td className="px-4 py-3 font-mono text-xs">{w.profile?.workerCode}</td>
                         <td className="px-4 py-3">
-                          <p className="font-semibold text-[#0F172A]">{w.fullName}</p>
+                          <p className="font-semibold text-[#0F172A]"><DynText text={w.fullName} mode="name" /></p>
                           <p className="text-xs text-[#6B7280]">{w.mobile} · {w.email}</p>
                         </td>
-                        <td className="px-4 py-3 text-xs">{w.categoryName} · {w.profile?.city}</td>
+                        <td className="px-4 py-3 text-xs"><DynText text={w.categoryName} /> · <DynText text={w.profile?.city} mode="name" /></td>
                         <td className="px-4 py-3"><StatusLabel status={w.profile?.verificationStatus || 'pending'} /></td>
                         <td className="px-4 py-3"><StatusLabel status={w.accountStatus} /></td>
                         <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
@@ -688,113 +678,88 @@ export function AdminPortal() {
               </div>
             )}
 
-            {/* EMPLOYERS */}
+            {/* EMPLOYERS (Read-only for Admin & Super Admin; Verification Manager owns access decisions) */}
             {section === 'employers' && (
-              <div className="rounded-xl bg-white border border-[#E5E7EB] overflow-x-auto">
-                <table className="w-full text-sm text-left">
-                  <thead className="bg-[#F5F6FA] border-b border-[#E5E7EB] text-xs text-[#6B7280]">
-                    <tr>
-                      <th className="px-4 py-3">ID</th>
-                      <th className="px-4 py-3">{t('ap.colBusiness')}</th>
-                      <th className="px-4 py-3">{t('ap.colCityJobs')}</th>
-                      <th className="px-4 py-3">{t('ap.colVerification')}</th>
-                      <th className="px-4 py-3">{t('ap.colAccount')}</th>
-                      <th className="px-4 py-3 text-right">{t('actions')}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E5E7EB]">
-                    {employers.map((e) => (
-                      <tr key={e.id}>
-                        <td className="px-4 py-3 font-mono text-xs">{e.profile?.employerCode}</td>
-                        <td className="px-4 py-3">
-                          <p className="font-semibold text-[#0F172A]">{e.profile?.businessName}</p>
-                          <p className="text-xs text-[#6B7280]">{e.fullName} · {e.email}</p>
-                        </td>
-                        <td className="px-4 py-3 text-xs">{e.profile?.city} · {e.jobsCount} jobs</td>
-                        <td className="px-4 py-3"><StatusLabel status={e.profile?.verificationStatus || 'pending'} /></td>
-                        <td className="px-4 py-3"><StatusLabel status={e.accountStatus} /></td>
-                        <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
-                          {hasClientPermission(user, 'employers', 'edit') && (
-                            <>
-                              <button type="button" onClick={() => handleEmployerAction(e.id, { verificationStatus: 'approved' })} className="text-xs font-semibold text-[#16A34A] hover:underline">{t('common.approve')}</button>
-                              <button type="button" onClick={() => handleEmployerAction(e.id, { accountStatus: e.accountStatus === 'active' ? 'blocked' : 'active' })} className="text-xs font-semibold text-[#DC2626] hover:underline">
-                                {e.accountStatus === 'active' ? t('ap.block') : t('ap.activate')}
-                              </button>
-                            </>
-                          )}
-                        </td>
+              <div className="space-y-3">
+                <div className="rounded-xl bg-[#EEF2FF] border border-[#C7D2FE] px-4 py-3 text-xs font-medium text-[#080B55]">
+                  Employer access approval, rejection, revocation, and restoration are exclusively managed by the Verification Manager.
+                </div>
+                <div className="rounded-xl bg-white border border-[#E5E7EB] overflow-x-auto">
+                  <table className="w-full text-sm text-left">
+                    <thead className="bg-[#F5F6FA] border-b border-[#E5E7EB] text-xs text-[#6B7280]">
+                      <tr>
+                        <th className="px-4 py-3">ID</th>
+                        <th className="px-4 py-3">{t('ap.colBusiness')}</th>
+                        <th className="px-4 py-3">{t('ap.colCityJobs')}</th>
+                        <th className="px-4 py-3">{t('ap.colVerification')}</th>
+                        <th className="px-4 py-3">{t('ap.colAccount')}</th>
+                        <th className="px-4 py-3 text-right">Authority</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-[#E5E7EB]">
+                      {employers.map((e) => (
+                        <tr key={e.id}>
+                          <td className="px-4 py-3 font-mono text-xs">{e.profile?.employerCode}</td>
+                          <td className="px-4 py-3">
+                            <p className="font-semibold text-[#0F172A]"><DynText text={e.profile?.businessName} mode="name" /></p>
+                            <p className="text-xs text-[#6B7280]"><DynText text={e.fullName} mode="name" /> · {e.email}</p>
+                          </td>
+                          <td className="px-4 py-3 text-xs"><DynText text={e.profile?.city} mode="name" /> · {e.jobsCount} jobs</td>
+                          <td className="px-4 py-3"><StatusLabel status={e.profile?.verificationStatus || 'pending'} /></td>
+                          <td className="px-4 py-3"><StatusLabel status={e.accountStatus} /></td>
+                          <td className="px-4 py-3 text-right text-[11px] font-medium text-[#6B7280] whitespace-nowrap">
+                            Verification Manager only
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
 
             {/* VERIFICATION WORKSPACE */}
             {section === 'verifications' && verifData && (
               <div className="space-y-6">
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                  <div className="rounded-xl bg-white border border-[#E5E7EB] p-5 space-y-4">
-                    <h2 className="font-display text-base font-bold text-[#080B55]">{t('ap.workerVerifTitle')}</h2>
-                    {verifData.workers.map((w) => (
-                      <div key={w.userId} className="rounded-lg bg-[#F5F6FA] p-4 space-y-2 border border-[#E5E7EB]">
-                        <div className="flex justify-between">
-                          <div>
-                            <p className="font-semibold text-sm text-[#0F172A]">{w.user.fullName}</p>
-                            <p className="text-xs text-[#6B7280]">{w.workerCode} · {w.city}</p>
-                          </div>
-                          <StatusLabel status={w.verificationStatus} />
-                        </div>
-                        <p className="text-xs text-[#4B5563]">
-                          Docs: {w.documents.map((d) => `${d.docType} (${d.docNumberMasked})`).join(', ') || 'None uploaded'}
-                        </p>
-                        {w.verificationStatus === 'pending' && (
-                          <div className="flex flex-col sm:flex-row gap-2 pt-2">
-                            <input
-                              type="text"
-                              placeholder={t('ap.rejectReasonPlaceholder')}
-                              value={rejectReasons[w.userId] || ''}
-                              onChange={(e) => setRejectReasons({ ...rejectReasons, [w.userId]: e.target.value })}
-                              className="flex-1 rounded border border-[#E5E7EB] bg-white px-2.5 py-1.5 text-xs"
-                            />
-                            <button type="button" onClick={() => handleVerificationDecision('worker', w.userId, 'approved')} className="rounded bg-[#16A34A] px-3 py-1.5 text-xs font-semibold text-white">{t('common.approve')}</button>
-                            <button type="button" onClick={() => handleVerificationDecision('worker', w.userId, 'rejected')} className="rounded bg-[#DC2626] px-3 py-1.5 text-xs font-semibold text-white">{t('common.reject')}</button>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
+                <div className="rounded-xl bg-[#EEF2FF] border border-[#C7D2FE] px-4 py-3 text-xs font-medium text-[#080B55]">
+                  {t('ap.employerVerifOnlyHint')}
+                </div>
 
-                  <div className="rounded-xl bg-white border border-[#E5E7EB] p-5 space-y-4">
-                    <h2 className="font-display text-base font-bold text-[#080B55]">{t('ap.employerVerifTitle')}</h2>
-                    {verifData.employers.map((e) => (
-                      <div key={e.userId} className="rounded-lg bg-[#F5F6FA] p-4 space-y-2 border border-[#E5E7EB]">
-                        <div className="flex justify-between">
-                          <div>
-                            <p className="font-semibold text-sm text-[#0F172A]">{e.businessName}</p>
-                            <p className="text-xs text-[#6B7280]">{e.employerCode} · {e.city}</p>
+                <div className="rounded-xl bg-white border border-[#E5E7EB] p-5 space-y-4">
+                  <h2 className="font-display text-base font-bold text-[#080B55]">{t('ap.employerVerifTitle')}</h2>
+                  {verifData.employers.length === 0 ? (
+                    <p className="text-sm text-[#6B7280]">{t('common.noData')}</p>
+                  ) : (
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                      {verifData.employers.map((e) => (
+                        <div key={e.userId} className="rounded-lg bg-[#F5F6FA] p-4 space-y-2 border border-[#E5E7EB]">
+                          <div className="flex justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="font-semibold text-sm text-[#0F172A] truncate"><DynText text={e.businessName} mode="name" /></p>
+                              <p className="text-xs text-[#6B7280]">{e.employerCode} · <DynText text={e.city} mode="name" /></p>
+                            </div>
+                            <StatusLabel status={e.verificationStatus} />
                           </div>
-                          <StatusLabel status={e.verificationStatus} />
+                          <p className="text-xs text-[#4B5563]">
+                            Docs: {e.documents.map((d) => `${d.docType} (${d.docNumberMasked})`).join(', ') || 'None uploaded'}
+                          </p>
+                          {e.verificationStatus === 'pending' && (
+                            <div className="flex flex-col sm:flex-row gap-2 pt-2">
+                              <input
+                                type="text"
+                                placeholder={t('ap.rejectReasonPlaceholder')}
+                                value={rejectReasons[e.userId] || ''}
+                                onChange={(e2) => setRejectReasons({ ...rejectReasons, [e.userId]: e2.target.value })}
+                                className="flex-1 rounded border border-[#E5E7EB] bg-white px-2.5 py-1.5 text-xs"
+                              />
+                              <button type="button" onClick={() => handleVerificationDecision('employer', e.userId, 'approved')} className="rounded bg-[#16A34A] px-3 py-1.5 text-xs font-semibold text-white">{t('common.approve')}</button>
+                              <button type="button" onClick={() => handleVerificationDecision('employer', e.userId, 'rejected')} className="rounded bg-[#DC2626] px-3 py-1.5 text-xs font-semibold text-white">{t('common.reject')}</button>
+                            </div>
+                          )}
                         </div>
-                        <p className="text-xs text-[#4B5563]">
-                          Docs: {e.documents.map((d) => `${d.docType} (${d.docNumberMasked})`).join(', ') || 'None uploaded'}
-                        </p>
-                        {e.verificationStatus === 'pending' && (
-                          <div className="flex flex-col sm:flex-row gap-2 pt-2">
-                            <input
-                              type="text"
-                              placeholder={t('ap.rejectReasonPlaceholder')}
-                              value={rejectReasons[e.userId] || ''}
-                              onChange={(e2) => setRejectReasons({ ...rejectReasons, [e.userId]: e2.target.value })}
-                              className="flex-1 rounded border border-[#E5E7EB] bg-white px-2.5 py-1.5 text-xs"
-                            />
-                            <button type="button" onClick={() => handleVerificationDecision('employer', e.userId, 'approved')} className="rounded bg-[#16A34A] px-3 py-1.5 text-xs font-semibold text-white">{t('common.approve')}</button>
-                            <button type="button" onClick={() => handleVerificationDecision('employer', e.userId, 'rejected')} className="rounded bg-[#DC2626] px-3 py-1.5 text-xs font-semibold text-white">{t('common.reject')}</button>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <div className="rounded-xl bg-white border border-[#E5E7EB] p-5">
@@ -802,7 +767,7 @@ export function AdminPortal() {
                   <ul className="divide-y divide-[#E5E7EB] text-xs">
                     {verifData.history.map((h) => (
                       <li key={h.id} className="py-2.5 flex items-center justify-between gap-4">
-                        <span><strong>{h.subjectName}</strong> ({h.subjectType}) — {h.reason} · by {h.reviewedByName}</span>
+                        <span><strong><DynText text={h.subjectName} mode="name" /></strong> ({h.subjectType}) — <DynText text={h.reason} mode="mixed" /> · <DynText text={h.reviewedByName} mode="name" /></span>
                         <StatusLabel status={h.decision} />
                       </li>
                     ))}
@@ -835,7 +800,7 @@ export function AdminPortal() {
                     <tbody className="divide-y divide-[#E5E7EB]">
                       {categories.map((c) => (
                         <tr key={c.id}>
-                          <td className="px-4 py-3 font-medium">{c.name}</td>
+                          <td className="px-4 py-3 font-medium"><DynText text={c.name} /></td>
                           <td className="px-4 py-3 text-right font-mono tabular-nums">{c.jobCount || 0}</td>
                           <td className="px-4 py-3"><StatusLabel status={c.isActive ? 'active' : 'inactive'} /></td>
                           <td className="px-4 py-3 text-right">
@@ -867,14 +832,18 @@ export function AdminPortal() {
                   <tbody className="divide-y divide-[#E5E7EB]">
                     {jobs.map((j) => (
                       <tr key={j.id}>
-                        <td className="px-4 py-3 font-semibold">{j.title}</td>
-                        <td className="px-4 py-3 text-xs text-[#4B5563]">{j.employerName}</td>
+                        <td className="px-4 py-3 font-semibold"><DynText text={j.title} /></td>
+                        <td className="px-4 py-3 text-xs text-[#4B5563]"><DynText text={j.employerName} mode="name" /></td>
                         <td className="px-4 py-3 text-right font-mono tabular-nums">{formatINR(j.dailyWage)}</td>
                         <td className="px-4 py-3"><StatusLabel status={j.status} /></td>
                         <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
-                          <button type="button" onClick={() => handleJobStatus(j.id, j.status === 'active' ? 'paused' : 'active')} className="text-xs font-semibold text-[#080B55] hover:underline">
-                            {j.status === 'active' ? t('ep.pause') : t('ap.activate')}
-                          </button>
+                          {['pending_verification', 'under_review', 'changes_required', 'rejected'].includes(j.status) ? (
+                            <span className="text-[11px] font-medium text-[#6B7280]">Verification Manager only</span>
+                          ) : (
+                            <button type="button" onClick={() => handleJobStatus(j.id, j.status === 'active' ? 'paused' : 'active')} className="text-xs font-semibold text-[#080B55] hover:underline">
+                              {j.status === 'active' ? t('ep.pause') : t('ap.activate')}
+                            </button>
+                          )}
                           <button type="button" onClick={() => handleJobStatus(j.id, 'removed')} className="text-xs font-semibold text-[#DC2626] hover:underline">{t('common.remove')}</button>
                         </td>
                       </tr>
@@ -899,8 +868,8 @@ export function AdminPortal() {
                   <tbody className="divide-y divide-[#E5E7EB]">
                     {applications.map((a) => (
                       <tr key={a.id}>
-                        <td className="px-4 py-3 font-medium">{a.workerName}</td>
-                        <td className="px-4 py-3 text-xs">{a.job?.title}</td>
+                        <td className="px-4 py-3 font-medium"><DynText text={a.workerName} mode="name" /></td>
+                        <td className="px-4 py-3 text-xs"><DynText text={a.job?.title} /></td>
                         <td className="px-4 py-3 text-xs text-[#6B7280]">{formatDate(a.appliedAt)}</td>
                         <td className="px-4 py-3"><StatusLabel status={a.status} /></td>
                       </tr>
@@ -917,8 +886,8 @@ export function AdminPortal() {
                   <h2 className="font-display text-base font-bold text-[#080B55]">{t('ap.urgentMonitorTitle')}</h2>
                   {recruitment.urgent.map((u) => (
                     <div key={u.id} className="rounded-lg bg-[#F5F6FA] p-4 text-xs space-y-1">
-                      <div className="flex justify-between font-semibold"><span>{u.jobTitle}</span><StatusLabel status={u.urgencyLevel} /></div>
-                      <p className="text-[#6B7280]">{u.employerName} · {u.city} · {t('home.bulkConfirmed')} {u.workersConfirmed}/{u.workersRequired}</p>
+                      <div className="flex justify-between font-semibold"><span><DynText text={u.jobTitle} /></span><StatusLabel status={u.urgencyLevel} /></div>
+                      <p className="text-[#6B7280]"><DynText text={u.employerName} mode="name" /> · <DynText text={u.city} mode="name" /> · {t('home.bulkConfirmed')} {u.workersConfirmed}/{u.workersRequired}</p>
                     </div>
                   ))}
                 </div>
@@ -926,7 +895,7 @@ export function AdminPortal() {
                   <h2 className="font-display text-base font-bold text-[#080B55]">{t('ap.bulkMonitorTitle')}</h2>
                   {recruitment.bulk.map((b) => (
                     <div key={b.id} className="rounded-lg bg-[#F5F6FA] p-4 text-xs space-y-1">
-                      <div className="flex justify-between font-semibold"><span>{b.jobTitle}</span><StatusLabel status={b.status} /></div>
+                      <div className="flex justify-between font-semibold"><span><DynText text={b.jobTitle} /></span><StatusLabel status={b.status} /></div>
                       <p className="text-[#6B7280]">{t('home.bulkRequired')} {b.workersRequired} · {t('home.bulkNotified')} {b.workersNotified} · {t('home.bulkConfirmed')} {b.workersConfirmed} · {t('home.bulkRemaining')} {b.remainingVacancies}</p>
                     </div>
                   ))}
@@ -953,8 +922,8 @@ export function AdminPortal() {
                     <tbody className="divide-y divide-[#E5E7EB]">
                       {attWages.wages.map((w) => (
                         <tr key={w.id}>
-                          <td className="px-4 py-3 font-medium">{w.workerName}</td>
-                          <td className="px-4 py-3 text-xs text-[#6B7280]">{w.employerName}</td>
+                          <td className="px-4 py-3 font-medium"><DynText text={w.workerName} mode="name" /></td>
+                          <td className="px-4 py-3 text-xs text-[#6B7280]"><DynText text={w.employerName} mode="name" /></td>
                           <td className="px-4 py-3 text-right font-mono tabular-nums">{w.approvedDays}</td>
                           <td className="px-4 py-3 text-right font-mono tabular-nums">{formatINR(w.grossPayable)}</td>
                           <td className="px-4 py-3 text-right font-mono text-[#16A34A] tabular-nums">{formatINR(w.paidAmount)}</td>
@@ -974,12 +943,12 @@ export function AdminPortal() {
                   <div key={c.id} className="p-5 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <span className="font-mono text-xs text-[#6B7280]">{c.ticketNo} · {c.submittedByRole} · {c.submittedByName}</span>
-                        <h3 className="text-sm font-bold text-[#0F172A]">{c.subject}</h3>
+                        <span className="font-mono text-xs text-[#6B7280]">{c.ticketNo} · {c.submittedByRole} · <DynText text={c.submittedByName} mode="name" /></span>
+                        <h3 className="text-sm font-bold text-[#0F172A]"><DynText text={c.subject} mode="mixed" /></h3>
                       </div>
                       <StatusLabel status={c.status} />
                     </div>
-                    <p className="text-xs text-[#4B5563]">{c.description}</p>
+                    <p className="text-xs text-[#4B5563]"><DynText text={c.description} mode="mixed" /></p>
                     <div className="flex flex-wrap gap-2">
                       <select
                         value={c.status}
@@ -1015,6 +984,11 @@ export function AdminPortal() {
                   </div>
                 ))}
               </div>
+            )}
+
+            {/* SUPPORT MONITORING (SUPER ADMIN ONLY) */}
+            {section === 'support_monitoring' && isSuperAdmin && (
+              <SupportMonitoringPanel />
             )}
 
             {/* NOTIFICATIONS */}
@@ -1135,7 +1109,7 @@ export function AdminPortal() {
                           <li key={a.id} className="py-3.5 space-y-2">
                             <div className="flex flex-wrap items-start justify-between gap-2">
                               <div className="min-w-0">
-                                <p className="font-semibold text-[#0F172A]">{a.fullName}</p>
+                                <p className="font-semibold text-[#0F172A]"><DynText text={a.fullName} mode="name" /></p>
                                 <p className="text-xs text-[#6B7280]">
                                   {a.email} · {a.mobile} · {t(`role.${a.role}`)}
                                 </p>
@@ -1177,7 +1151,24 @@ export function AdminPortal() {
                                   >
                                     <KeyRound className="w-3 h-3" /> {t('admin.resetPassword')}
                                   </button>
-                                  {a.accountStatus === 'active' ? (
+                                  {a.accountStatus === 'pending_verification' ? (
+                                    <>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleAdminQuickStatus(a, 'active')}
+                                        className="rounded-md bg-[#16A34A] px-2.5 py-1 text-xs font-semibold text-white hover:bg-green-700"
+                                      >
+                                        {t('common.approve')}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleAdminQuickStatus(a, 'rejected')}
+                                        className="rounded-md bg-[#DC2626] px-2.5 py-1 text-xs font-semibold text-white hover:bg-red-700"
+                                      >
+                                        {t('common.reject')}
+                                      </button>
+                                    </>
+                                  ) : a.accountStatus === 'active' ? (
                                     <>
                                       <button
                                         type="button"
@@ -1253,30 +1244,9 @@ export function AdminPortal() {
               </div>
             )}
 
-            {/* AUDIT LOGS */}
-            {section === 'audit-logs' && isSuperAdmin && (
-              <div className="rounded-xl bg-white border border-[#E5E7EB] overflow-x-auto">
-                <table className="w-full text-sm text-left">
-                  <thead className="bg-[#F5F6FA] border-b border-[#E5E7EB] text-xs text-[#6B7280]">
-                    <tr>
-                      <th className="px-4 py-3">{t('ap.colTimestamp')}</th>
-                      <th className="px-4 py-3">{t('ap.colActor')}</th>
-                      <th className="px-4 py-3">{t('wp.colAction')}</th>
-                      <th className="px-4 py-3">{t('ap.colDetails')}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E5E7EB]">
-                    {auditLogs.map((l) => (
-                      <tr key={l.id}>
-                        <td className="px-4 py-3 font-mono text-xs text-[#6B7280] whitespace-nowrap">{formatDate(l.createdAt)}</td>
-                        <td className="px-4 py-3 font-medium">{l.actorName}</td>
-                        <td className="px-4 py-3 font-mono text-xs text-[#080B55]">{l.action}</td>
-                        <td className="px-4 py-3 text-xs text-[#4B5563]">{l.details}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            {/* ACTIVITY MONITORING (READ-ONLY FOR BOTH ADMIN & SUPER ADMIN) */}
+            {section === 'audit-logs' && canViewActivityLogs && (
+              <ActivityMonitoringPanel />
             )}
 
             {/* GENERAL SETTINGS */}
@@ -1315,7 +1285,7 @@ export function AdminPortal() {
                 <div className="rounded-xl bg-white border border-[#E5E7EB] p-6 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <h2 className="font-display text-lg font-bold text-[#080B55]">{user.fullName}</h2>
+                      <h2 className="font-display text-lg font-bold text-[#080B55]"><DynText text={user.fullName} mode="name" /></h2>
                       <p className="text-sm text-[#6B7280]">{user.email} · {user.mobile}</p>
                     </div>
                     <StatusLabel status={user.accountStatus} />
@@ -1451,6 +1421,8 @@ export function AdminPortal() {
               className="w-full rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-sm"
             >
               <option value="active">{t('active')}</option>
+              <option value="pending_verification">Pending Approval</option>
+              <option value="rejected">Rejected</option>
               <option value="suspended">{t('suspended')}</option>
               <option value="inactive">{t('inactive')}</option>
               <option value="blocked">{t('blocked')}</option>

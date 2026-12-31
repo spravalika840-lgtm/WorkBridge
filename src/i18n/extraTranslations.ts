@@ -1319,7 +1319,7 @@ const extraTe: TranslationDict = {
   'portal.saving': 'సేవ్ అవుతోంది...',
 };
 
-export const EXTRA_TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
+export const EXTRA_TRANSLATIONS: Partial<Record<LanguageCode, TranslationDict>> = {
   en: extraEn,
   kn: extraKn,
   hi: extraHi,

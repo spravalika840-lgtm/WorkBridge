@@ -1,18 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertCircle,
+  FileText,
   Globe,
+  Loader2,
   Pause,
   Play,
   RotateCcw,
   Square,
   Volume2,
   VolumeX,
-  AlertCircle,
-  FileText,
 } from 'lucide-react';
-import type { JobPosting, LanguageCode } from '../../shared/types.ts';
+import type { JobPosting, LanguageCode, TranslatedJobFields } from '../../shared/types.ts';
 import { useLanguage } from '../context/LanguageContext.tsx';
 import { LANGUAGES } from '../i18n/translations.ts';
+import { apiFetch } from '../lib/api.ts';
+import { MultilingualVoicePlayer, type AudioPlaybackState } from '../lib/voiceAudio.ts';
 
 function computeDurationDays(startDate?: string, endDate?: string): number | null {
   if (!startDate || !endDate) return null;
@@ -42,30 +45,36 @@ function formatReadableDate(iso: string | undefined, locale: string): string | n
   }
 }
 
-export function buildJobExplanationText(job: JobPosting, lang: LanguageCode): string {
+export function buildJobExplanationText(
+  job: JobPosting,
+  lang: LanguageCode,
+  tr?: TranslatedJobFields,
+): string {
   const locale = LANGUAGES.find((l) => l.code === lang)?.speechLocale || 'en-IN';
-  const title = job.title?.trim() || null;
-  const employer = job.employerName?.trim() || null;
-  const category = job.categoryName?.trim() || null;
-  const jobType = job.jobType?.trim() || null;
-  const description = job.description?.trim() || null;
+  const title = (tr?.title || job.title)?.trim() || null;
+  const employer = (tr?.employerName || job.employerName)?.trim() || null;
+  const category = (tr?.categoryName || job.categoryName)?.trim() || null;
+  const jobType = (tr?.jobType || job.jobType)?.trim() || null;
+  const description = (tr?.description || job.description)?.trim() || null;
+  const skillsArr =
+    tr?.requiredSkills && tr.requiredSkills.length > 0 ? tr.requiredSkills : job.requiredSkills;
   const skills =
-    Array.isArray(job.requiredSkills) && job.requiredSkills.length > 0
-      ? job.requiredSkills.join(', ')
-      : null;
-  const experience = job.experienceRequired?.trim() || null;
+    Array.isArray(skillsArr) && skillsArr.length > 0 ? skillsArr.join(', ') : null;
+  const experience = (tr?.experienceRequired || job.experienceRequired)?.trim() || null;
   const vacancies = typeof job.vacancies === 'number' && job.vacancies > 0 ? job.vacancies : null;
   const wage = typeof job.dailyWage === 'number' && job.dailyWage > 0 ? job.dailyWage : null;
-  const payFreq = job.paymentFrequency?.trim() || null;
-  const locationParts = [job.locationLabel, job.city, job.state].filter(
-    (p): p is string => Boolean(p && p.trim()),
-  );
+  const payFreq = (tr?.paymentFrequency || job.paymentFrequency)?.trim() || null;
+  const locationParts = [
+    tr?.locationLabel || job.locationLabel,
+    tr?.city || job.city,
+    tr?.state || job.state,
+  ].filter((p): p is string => Boolean(p && p.trim()));
   const location = locationParts.length > 0 ? Array.from(new Set(locationParts)).join(', ') : null;
-  const hours = job.workingHours?.trim() || null;
+  const hours = (tr?.workingHours || job.workingHours)?.trim() || null;
   const start = formatReadableDate(job.startDate, locale);
   const end = formatReadableDate(job.endDate, locale);
   const durationDays = computeDurationDays(job.startDate, job.endDate);
-  const instructions = job.instructions?.trim() || null;
+  const instructions = (tr?.instructions || job.instructions)?.trim() || null;
   const deadline = formatReadableDate(job.applicationDeadline, locale);
 
   const lines: string[] = [];
@@ -82,16 +91,16 @@ export function buildJobExplanationText(job: JobPosting, lang: LanguageCode): st
     if (experience) lines.push(`ಅನುಭವ: ${experience}.`);
     if (vacancies !== null) lines.push(`ಬೇಕಿರುವ ಕಾರ್ಮಿಕರ ಸಂಖ್ಯೆ: ${vacancies} ಮಂದಿ.`);
     if (wage !== null) {
-      lines.push(
-        `ದಿನಗೂಲಿ: ${wage} ರೂಪಾಯಿ${payFreq ? `. ಪಾವತಿ ವಿಧಾನ: ${payFreq}` : ''}.`,
-      );
+      lines.push(`ದಿನಗೂಲಿ: ${wage} ರೂಪಾಯಿ${payFreq ? `. ಪಾವತಿ ವಿಧಾನ: ${payFreq}` : ''}.`);
     } else if (payFreq) {
       lines.push(`ಪಾವತಿ ವಿಧಾನ: ${payFreq}.`);
     }
     if (location) lines.push(`ಕೆಲಸದ ಸ್ಥಳ: ${location}.`);
     if (hours) lines.push(`ಕೆಲಸದ ಸಮಯ: ${hours}.`);
     if (start && end && durationDays) {
-      lines.push(`ಈ ಕೆಲಸವು ${start} ರಂದು ಪ್ರಾರಂಭವಾಗಿ ${end} ವರೆಗೆ, ಒಟ್ಟು ${durationDays} ದಿನಗಳು ನಡೆಯುತ್ತದೆ.`);
+      lines.push(
+        `ಈ ಕೆಲಸವು ${start} ರಂದು ಪ್ರಾರಂಭವಾಗಿ ${end} ವರೆಗೆ, ಒಟ್ಟು ${durationDays} ದಿನಗಳು ನಡೆಯುತ್ತದೆ.`,
+      );
     } else if (start) {
       lines.push(`ಕೆಲಸ ಪ್ರಾರಂಭವಾಗುವ ದಿನಾಂಕ: ${start}.`);
     }
@@ -100,7 +109,9 @@ export function buildJobExplanationText(job: JobPosting, lang: LanguageCode): st
     );
     if (instructions) lines.push(`ಹೆಚ್ಚುವರಿ ಸೂಚನೆಗಳು: ${instructions}`);
     if (deadline) lines.push(`ಅರ್ಜಿ ಸಲ್ಲಿಸಲು ಕೊನೆಯ ದಿನಾಂಕ: ${deadline}.`);
-    lines.push('ಈ ಕೆಲಸ ನಿಮಗೆ ಇಷ್ಟವಾಗಿದ್ದರೆ ಮತ್ತು ಅರ್ಹತೆ ಹೊಂದಿದ್ದರೆ, ಈಗ ಅರ್ಜಿ ಸಲ್ಲಿಸಿ ಬಟನ್ ಒತ್ತಿ ಅರ್ಜಿ ಸಲ್ಲಿಸಬಹುದು.');
+    lines.push(
+      'ಈ ಕೆಲಸ ನಿಮಗೆ ಇಷ್ಟವಾಗಿದ್ದರೆ ಮತ್ತು ಅರ್ಹತೆ ಹೊಂದಿದ್ದರೆ, ಈಗ ಅರ್ಜಿ ಸಲ್ಲಿಸಿ ಬಟನ್ ಒತ್ತಿ ಅರ್ಜಿ ಸಲ್ಲಿಸಬಹುದು.',
+    );
     return lines.join(' ');
   }
 
@@ -116,9 +127,7 @@ export function buildJobExplanationText(job: JobPosting, lang: LanguageCode): st
     if (experience) lines.push(`आवश्यक अनुभव: ${experience}।`);
     if (vacancies !== null) lines.push(`कितने कामगार चाहिए: ${vacancies}।`);
     if (wage !== null) {
-      lines.push(
-        `दैनिक मजदूरी: ${wage} रुपये${payFreq ? `। भुगतान: ${payFreq}` : ''}।`,
-      );
+      lines.push(`दैनिक मजदूरी: ${wage} रुपये${payFreq ? `। भुगतान: ${payFreq}` : ''}।`);
     } else if (payFreq) {
       lines.push(`भुगतान का समय: ${payFreq}।`);
     }
@@ -150,9 +159,7 @@ export function buildJobExplanationText(job: JobPosting, lang: LanguageCode): st
     if (experience) lines.push(`అనుభవం: ${experience}.`);
     if (vacancies !== null) lines.push(`అవసరమైన కార్మికుల సంఖ్య: ${vacancies} మంది.`);
     if (wage !== null) {
-      lines.push(
-        `రోజువారీ వేతనం: ${wage} రూపాయలు${payFreq ? `. చెల్లింపు: ${payFreq}` : ''}.`,
-      );
+      lines.push(`రోజువారీ వేతనం: ${wage} రూపాయలు${payFreq ? `. చెల్లింపు: ${payFreq}` : ''}.`);
     } else if (payFreq) {
       lines.push(`చెల్లింపు విధానం: ${payFreq}.`);
     }
@@ -168,7 +175,75 @@ export function buildJobExplanationText(job: JobPosting, lang: LanguageCode): st
     );
     if (instructions) lines.push(`అదనపు సూచనలు: ${instructions}`);
     if (deadline) lines.push(`దరఖాస్తుకు చివరి తేదీ: ${deadline}.`);
-    lines.push('మీరు ఈ పనికి ఆసక్తిగా ఉండి అర్హత కలిగి ఉంటే, ఇప్పుడే దరఖాస్తు చేయండి బటన్ నొక్కి దరఖాస్తు చేసుకోవచ్చు.');
+    lines.push(
+      'మీరు ఈ పనికి ఆసక్తిగా ఉండి అర్హత కలిగి ఉంటే, ఇప్పుడే దరఖాస్తు చేయండి బటన్ నొక్కి దరఖాస్తు చేసుకోవచ్చు.',
+    );
+    return lines.join(' ');
+  }
+
+  if (lang === 'ta') {
+    lines.push('வணக்கம்! இந்த வேலையின் முழு விவரங்களையும் எளிமையாக விளக்குகிறேன்.');
+    if (title) lines.push(`வேலைப் பெயர்: ${title}.`);
+    if (employer) lines.push(`முதலாளி: ${employer}.`);
+    if (category || jobType) {
+      lines.push(`வேலை வகை: ${[category, jobType].filter(Boolean).join(', ')}.`);
+    }
+    if (description) lines.push(`வேலை விவரம்: ${description}`);
+    if (skills) lines.push(`தேவையான திறன்கள்: ${skills}.`);
+    if (experience) lines.push(`அனுபவம்: ${experience}.`);
+    if (vacancies !== null) lines.push(`தேவையான தொழிலாளர்கள்: ${vacancies} பேர்.`);
+    if (wage !== null) {
+      lines.push(`தினக்கூலி: ${wage} ரூபாய்${payFreq ? `. கொடுப்பனவு: ${payFreq}` : ''}.`);
+    } else if (payFreq) {
+      lines.push(`கொடுப்பனவு முறை: ${payFreq}.`);
+    }
+    if (location) lines.push(`வேலை இடம்: ${location}.`);
+    if (hours) lines.push(`வேலை நேரம்: ${hours}.`);
+    if (start && end && durationDays) {
+      lines.push(
+        `இந்த வேலை ${start} அன்று தொடங்கி ${end} வரை மொத்தம் ${durationDays} நாட்கள் நடைபெறும்.`,
+      );
+    } else if (start) {
+      lines.push(`தொடக்கத் தேதி: ${start}.`);
+    }
+    lines.push(
+      `உணவு வசதி: ${job.foodProvided ? 'உண்டு' : 'இல்லை'}. தங்குமிடம்: ${job.accommodationProvided ? 'உண்டு' : 'இல்லை'}.`,
+    );
+    if (instructions) lines.push(`கூடுதல் குறிப்புகள்: ${instructions}`);
+    if (deadline) lines.push(`விண்ணப்பிக்க கடைசி தேதி: ${deadline}.`);
+    lines.push('நீங்கள் விருப்பப்பட்டால் இப்போது விண்ணப்பிக்கவும் பொத்தானை அழுத்தி விண்ணப்பிக்கலாம்.');
+    return lines.join(' ');
+  }
+
+  if (lang === 'ml') {
+    lines.push('നമസ്കാരം! ഈ ജോലിയുടെ പൂർണ്ണ വിവരങ്ങൾ ലളിതമായി വിശദീകരിക്കാം.');
+    if (title) lines.push(`ജോലിയുടെ പേര്: ${title}.`);
+    if (employer) lines.push(`തൊഴിലുടമ: ${employer}.`);
+    if (category || jobType) {
+      lines.push(`ജോലി തരം: ${[category, jobType].filter(Boolean).join(', ')}.`);
+    }
+    if (description) lines.push(`ജോലി വിവരണം: ${description}`);
+    if (skills) lines.push(`ആവശ്യമായ കഴിവുകൾ: ${skills}.`);
+    if (experience) lines.push(`പരിചയം: ${experience}.`);
+    if (vacancies !== null) lines.push(`ആവശ്യമായ തൊഴിലാളികൾ: ${vacancies} പേർ.`);
+    if (wage !== null) {
+      lines.push(`ദിവസവേതനം: ${wage} രൂപ${payFreq ? `. പേയ്മെന്റ്: ${payFreq}` : ''}.`);
+    } else if (payFreq) {
+      lines.push(`പേയ്മെന്റ് രീതി: ${payFreq}.`);
+    }
+    if (location) lines.push(`ജോലി സ്ഥലം: ${location}.`);
+    if (hours) lines.push(`ജോലി സമയം: ${hours}.`);
+    if (start && end && durationDays) {
+      lines.push(`ഈ ജോലി ${start} മുതൽ ${end} വരെ ആകെ ${durationDays} ദിവസം നീണ്ടുനിൽക്കും.`);
+    } else if (start) {
+      lines.push(`ആരംഭ തീയതി: ${start}.`);
+    }
+    lines.push(
+      `ഭക്ഷണം: ${job.foodProvided ? 'ലഭ്യമാണ്' : 'ലഭ്യമല്ല'}. താമസം: ${job.accommodationProvided ? 'ലഭ്യമാണ്' : 'ലഭ്യമല്ല'}.`,
+    );
+    if (instructions) lines.push(`കൂടുതൽ നിർദ്ദേശങ്ങൾ: ${instructions}`);
+    if (deadline) lines.push(`അപേക്ഷിക്കാനുള്ള അവസാന തീയതി: ${deadline}.`);
+    lines.push('താൽപ്പര്യമുണ്ടെങ്കിൽ ഇപ്പോൾ അപേക്ഷിക്കുക ബട്ടൺ അമർത്തി അപേക്ഷിക്കാം.');
     return lines.join(' ');
   }
 
@@ -183,14 +258,10 @@ export function buildJobExplanationText(job: JobPosting, lang: LanguageCode): st
   if (skills) lines.push(`Required skills: ${skills}.`);
   if (experience) lines.push(`Experience needed: ${experience}.`);
   if (vacancies !== null) {
-    lines.push(
-      `The employer needs ${vacancies} worker${vacancies === 1 ? '' : 's'}.`,
-    );
+    lines.push(`The employer needs ${vacancies} worker${vacancies === 1 ? '' : 's'}.`);
   }
   if (wage !== null) {
-    lines.push(
-      `The daily wage is ${wage} rupees${payFreq ? `, paid ${payFreq}` : ''}.`,
-    );
+    lines.push(`The daily wage is ${wage} rupees${payFreq ? `, paid ${payFreq}` : ''}.`);
   } else if (payFreq) {
     lines.push(`Payment frequency: ${payFreq}.`);
   }
@@ -216,164 +287,144 @@ export function buildJobExplanationText(job: JobPosting, lang: LanguageCode): st
 
 export function JobVoiceExplainer({
   job,
+  translatedJob,
   autoPlay = false,
   compact = false,
 }: {
   job: JobPosting;
+  translatedJob?: TranslatedJobFields;
   autoPlay?: boolean;
   compact?: boolean;
 }) {
   const { lang, setLang, languages, t } = useLanguage();
-  const [speechSupported] = useState(
-    () => typeof window !== 'undefined' && 'speechSynthesis' in window,
-  );
-  const [availableVoices, setAvailableVoices] = useState<SpeechSynthesisVoice[]>([]);
-  const [playbackState, setPlaybackState] = useState<'idle' | 'playing' | 'paused'>('idle');
-  const [rate, setRate] = useState(0.95);
+  const [playbackState, setPlaybackState] = useState<AudioPlaybackState>('idle');
+  const [rate, setRate] = useState(1);
   const [volume, setVolume] = useState(1);
   const [showScript, setShowScript] = useState(true);
-  const [voiceWarning, setVoiceWarning] = useState('');
+  const [voiceError, setVoiceError] = useState('');
+  const [fetchedTr, setFetchedTr] = useState<TranslatedJobFields | undefined>(undefined);
+  const [translating, setTranslating] = useState(false);
 
-  const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const playerRef = useRef<MultilingualVoicePlayer | null>(null);
   const hasAutoPlayedRef = useRef(false);
 
-  const scriptText = useMemo(() => buildJobExplanationText(job, lang), [job, lang]);
-  const speechLocale = useMemo(
-    () => languages.find((l) => l.code === lang)?.speechLocale || 'en-IN',
-    [languages, lang],
+  if (!playerRef.current) {
+    playerRef.current = new MultilingualVoicePlayer({
+      onState: setPlaybackState,
+      onError: setVoiceError,
+    });
+  }
+
+  // Always ensure we have the genuine translated job fields when lang !== 'en'
+  const activeTr = lang === 'en' ? undefined : translatedJob || fetchedTr;
+
+  const ensureJobTranslation = useCallback(async (): Promise<TranslatedJobFields | undefined> => {
+    if (lang === 'en') return undefined;
+    if (translatedJob) return translatedJob;
+    setTranslating(true);
+    setVoiceError('');
+    try {
+      const res = await apiFetch<{ translations: Record<string, TranslatedJobFields> }>(
+        '/api/jobs/translate',
+        {
+          method: 'POST',
+          body: JSON.stringify({ targetLang: lang, jobIds: [job.id] }),
+        },
+      );
+      const tr = res.translations?.[job.id];
+      if (!tr) {
+        throw new Error('Could not translate job details into the selected language.');
+      }
+      setFetchedTr(tr);
+      return tr;
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Unable to translate job details right now.';
+      setVoiceError(msg);
+      return undefined;
+    } finally {
+      setTranslating(false);
+    }
+  }, [lang, job.id, translatedJob]);
+
+  useEffect(() => {
+    setFetchedTr(undefined);
+    if (lang !== 'en' && !translatedJob) {
+      void ensureJobTranslation();
+    }
+  }, [lang, job.id, translatedJob, ensureJobTranslation]);
+
+  const scriptText = useMemo(
+    () => buildJobExplanationText(job, lang, activeTr),
+    [job, lang, activeTr],
   );
 
-  // Load available browser TTS voices (needed on Chrome/Android where voices load asynchronously)
+  // Sync rate & volume live
   useEffect(() => {
-    if (!speechSupported) return;
-    const syncVoices = () => {
-      try {
-        setAvailableVoices(window.speechSynthesis.getVoices());
-      } catch {
-        setAvailableVoices([]);
-      }
-    };
-    syncVoices();
-    window.speechSynthesis.addEventListener?.('voiceschanged', syncVoices);
-    return () => {
-      window.speechSynthesis.removeEventListener?.('voiceschanged', syncVoices);
-    };
-  }, [speechSupported]);
+    playerRef.current?.setRate(rate);
+  }, [rate]);
+  useEffect(() => {
+    playerRef.current?.setVolume(volume);
+  }, [volume]);
 
   const stopSpeech = useCallback(() => {
-    if (!speechSupported) return;
-    try {
-      window.speechSynthesis.cancel();
-    } catch {
-      // Ignore cancel errors
-    }
-    utteranceRef.current = null;
-    setPlaybackState('idle');
-  }, [speechSupported]);
+    playerRef.current?.stop();
+  }, []);
 
   // Stop speech when unmounting or changing job
   useEffect(() => {
     return () => {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        try {
-          window.speechSynthesis.cancel();
-        } catch {
-          // Ignore cleanup errors
-        }
-      }
+      playerRef.current?.stop();
     };
   }, [job.id]);
 
-  // If global language changes while audio is playing, restart cleanly in the new language
+  // Stop audio immediately when global language changes
   const prevLangRef = useRef(lang);
   useEffect(() => {
     if (prevLangRef.current !== lang) {
       prevLangRef.current = lang;
-      setVoiceWarning('');
-      if (playbackState !== 'idle') {
-        stopSpeech();
+      setVoiceError('');
+      playerRef.current?.stop();
+    }
+  }, [lang]);
+
+  const playSpeech = useCallback(async () => {
+    setVoiceError('');
+    let trToUse = activeTr;
+    if (lang !== 'en' && !trToUse) {
+      trToUse = await ensureJobTranslation();
+      if (!trToUse) {
+        // NEVER read untranslated English job text when another language is selected!
+        return;
       }
     }
-  }, [lang, playbackState, stopSpeech]);
+    const textToSpeak = buildJobExplanationText(job, lang, trToUse);
+    playerRef.current?.setRate(rate);
+    playerRef.current?.setVolume(volume);
+    await playerRef.current?.speak(textToSpeak, lang);
+  }, [activeTr, lang, ensureJobTranslation, job, rate, volume]);
 
-  const pickVoice = useCallback(
-    (targetLocale: string): SpeechSynthesisVoice | undefined => {
-      const prefix = targetLocale.split('-')[0].toLowerCase();
-      return (
-        availableVoices.find((v) => v.lang.toLowerCase() === targetLocale.toLowerCase()) ||
-        availableVoices.find((v) => v.lang.toLowerCase().startsWith(prefix))
-      );
-    },
-    [availableVoices],
-  );
-
-  const playSpeech = useCallback(() => {
-    if (!speechSupported) {
-      setVoiceWarning(t('jobVoice.unsupported'));
-      return;
-    }
-    setVoiceWarning('');
-    try {
-      // Always stop any previous audio before starting a new explanation
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(scriptText);
-      utter.lang = speechLocale;
-      utter.rate = rate;
-      utter.volume = volume;
-
-      const matchedVoice = pickVoice(speechLocale);
-      if (matchedVoice) {
-        utter.voice = matchedVoice;
-      } else if (availableVoices.length > 0 && lang !== 'en') {
-        setVoiceWarning(t('jobVoice.noLanguageVoice'));
-      }
-
-      utter.onstart = () => setPlaybackState('playing');
-      utter.onpause = () => setPlaybackState('paused');
-      utter.onresume = () => setPlaybackState('playing');
-      utter.onend = () => {
-        utteranceRef.current = null;
-        setPlaybackState('idle');
-      };
-      utter.onerror = () => {
-        utteranceRef.current = null;
-        setPlaybackState('idle');
-      };
-
-      utteranceRef.current = utter;
-      window.speechSynthesis.speak(utter);
-    } catch {
-      setVoiceWarning(t('jobVoice.unsupported'));
-      setPlaybackState('idle');
-    }
-  }, [speechSupported, scriptText, speechLocale, rate, volume, pickVoice, availableVoices.length, lang, t]);
+  // Allow VoiceAssistant ("Explain this job") to trigger playback directly
+  useEffect(() => {
+    const onExplainEvent = () => {
+      void playSpeech();
+    };
+    window.addEventListener('wb:explain-job', onExplainEvent);
+    return () => window.removeEventListener('wb:explain-job', onExplainEvent);
+  }, [playSpeech]);
 
   useEffect(() => {
     if (autoPlay && !hasAutoPlayedRef.current) {
       hasAutoPlayedRef.current = true;
-      playSpeech();
+      void playSpeech();
     }
   }, [autoPlay, playSpeech]);
 
-  const handlePause = () => {
-    if (!speechSupported) return;
-    try {
-      window.speechSynthesis.pause();
-      setPlaybackState('paused');
-    } catch {
-      stopSpeech();
-    }
-  };
+  const handlePause = () => playerRef.current?.pause();
+  const handleResume = () => playerRef.current?.resume();
 
-  const handleResume = () => {
-    if (!speechSupported) return;
-    try {
-      window.speechSynthesis.resume();
-      setPlaybackState('playing');
-    } catch {
-      playSpeech();
-    }
-  };
+  const busy = translating || playbackState === 'loading';
+  const langLabel = languages.find((l) => l.code === lang)?.nativeLabel || 'English';
 
   return (
     <div
@@ -392,28 +443,43 @@ export function JobVoiceExplainer({
                 : 'bg-[#080B55] text-[#FFC928]'
             }`}
           >
-            <Volume2 className="w-5 h-5" />
+            {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : <Volume2 className="w-5 h-5" />}
           </div>
           <div className="min-w-0">
             <h2 className="font-display text-base font-bold text-[#080B55] leading-snug">
               {t('jobVoice.title')}
             </h2>
             <p className="text-xs text-[#4B5563]">
-              {playbackState === 'playing'
-                ? t('jobVoice.speaking')
-                : playbackState === 'paused'
-                  ? t('jobVoice.paused')
-                  : t('jobVoice.subtitle')}
+              {translating
+                ? t('jobCard.translating')
+                : playbackState === 'loading'
+                  ? `Preparing ${langLabel} audio...`
+                  : playbackState === 'playing'
+                    ? t('jobVoice.speaking')
+                    : playbackState === 'paused'
+                      ? t('jobVoice.paused')
+                      : t('jobVoice.subtitle')}
             </p>
           </div>
         </div>
 
         <button
           type="button"
-          onClick={playbackState === 'playing' ? handlePause : playbackState === 'paused' ? handleResume : playSpeech}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#FFC928] px-5 py-2.5 text-sm font-bold text-[#080B55] hover:bg-[#F0B810] transition-colors shadow-sm shrink-0"
+          disabled={busy}
+          onClick={
+            playbackState === 'playing'
+              ? handlePause
+              : playbackState === 'paused'
+                ? handleResume
+                : () => void playSpeech()
+          }
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#FFC928] px-5 py-2.5 text-sm font-bold text-[#080B55] hover:bg-[#F0B810] disabled:opacity-65 transition-colors shadow-sm shrink-0"
         >
-          {playbackState === 'playing' ? (
+          {busy ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin" /> {t('jobCard.translating')}
+            </>
+          ) : playbackState === 'playing' ? (
             <>
               <Pause className="w-4 h-4" /> {t('jobVoice.pause')}
             </>
@@ -429,11 +495,11 @@ export function JobVoiceExplainer({
         </button>
       </div>
 
-      {/* Warning notice if browser lacks TTS or selected language voice */}
-      {(!speechSupported || voiceWarning) && (
-        <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+      {/* Explicit error notice (never silently reads English instead) */}
+      {voiceError && (
+        <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-          <span>{!speechSupported ? t('jobVoice.unsupported') : voiceWarning}</span>
+          <span>{voiceError}</span>
         </div>
       )}
 
@@ -441,8 +507,9 @@ export function JobVoiceExplainer({
       <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[#E5E7EB]">
         <button
           type="button"
-          onClick={playSpeech}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#080B55] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#17165F]"
+          disabled={busy}
+          onClick={() => void playSpeech()}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[#080B55] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#17165F] disabled:opacity-55"
         >
           <Play className="w-3.5 h-3.5" /> {t('jobVoice.play')}
         </button>
@@ -474,11 +541,12 @@ export function JobVoiceExplainer({
         </button>
         <button
           type="button"
+          disabled={busy}
           onClick={() => {
             stopSpeech();
-            setTimeout(() => playSpeech(), 60);
+            setTimeout(() => void playSpeech(), 60);
           }}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-semibold text-[#080B55] hover:bg-[#EEF2FF]"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-semibold text-[#080B55] hover:bg-[#EEF2FF] disabled:opacity-55"
         >
           <RotateCcw className="w-3.5 h-3.5" /> {t('jobVoice.replay')}
         </button>
@@ -508,7 +576,8 @@ export function JobVoiceExplainer({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1 text-xs">
         <label className="flex items-center gap-3">
           <span className="font-semibold text-[#374151] whitespace-nowrap min-w-[78px]">
-            {t('jobVoice.speed')}: <span className="font-mono text-[#080B55]">{rate.toFixed(2)}x</span>
+            {t('jobVoice.speed')}:{' '}
+            <span className="font-mono text-[#080B55]">{rate.toFixed(2)}x</span>
           </span>
           <input
             type="range"
@@ -524,7 +593,8 @@ export function JobVoiceExplainer({
         <label className="flex items-center gap-3">
           <span className="inline-flex items-center gap-1 font-semibold text-[#374151] whitespace-nowrap min-w-[78px]">
             {volume === 0 ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
-            {t('jobVoice.volume')}: <span className="font-mono text-[#080B55]">{Math.round(volume * 100)}%</span>
+            {t('jobVoice.volume')}:{' '}
+            <span className="font-mono text-[#080B55]">{Math.round(volume * 100)}%</span>
           </span>
           <input
             type="range"
@@ -551,7 +621,7 @@ export function JobVoiceExplainer({
         </button>
         {showScript && (
           <p className="mt-2 rounded-xl border border-[#E5E7EB] bg-white p-3.5 text-xs sm:text-sm leading-relaxed text-[#374151]">
-            {scriptText}
+            {translating ? t('jobCard.translating') : scriptText}
           </p>
         )}
       </div>

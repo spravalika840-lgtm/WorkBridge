@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Eye, EyeOff, Lock, ShieldCheck } from 'lucide-react';
+import { ClipboardCheck, Eye, EyeOff, Headset, Lock, ShieldCheck } from 'lucide-react';
 import type { JobCategory } from '../../shared/types.ts';
 import { useAuth } from '../context/AuthContext.tsx';
 import { useLanguage } from '../context/LanguageContext.tsx';
@@ -12,10 +12,11 @@ import { LanguageSelect } from '../components/ui/SessionControls.tsx';
 export function LoginPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const { login, demoLogin } = useAuth();
+  const { login, demoLogin, demoAccountLogin } = useAuth();
   const { t } = useLanguage();
 
-  const [email, setEmail] = useState('');
+  const demoParam = params.get('demo') || '';
+  const [email, setEmail] = useState(demoParam);
   const [password, setPassword] = useState('');
   const [showPwd, setShowPwd] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -26,6 +27,13 @@ export function LoginPage() {
   const [forgotMsg, setForgotMsg] = useState('');
 
   const nextUrl = params.get('next');
+  const portalParam = params.get('portal');
+  const isWorkerPortal = portalParam === 'worker';
+  const isEmployerPortal = portalParam === 'employer';
+
+  useEffect(() => {
+    if (demoParam) setEmail(demoParam);
+  }, [demoParam]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -54,6 +62,20 @@ export function LoginPage() {
     }
   };
 
+  const handleSeededDemoLogin = async () => {
+    if (!demoParam) return;
+    setError('');
+    setLoading(true);
+    try {
+      const user = await demoAccountLogin(demoParam, 'public');
+      navigate(nextUrl || getDashboardPathForRole(user.activeRole || user.role));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to start seeded demo session.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleForgot = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -72,11 +94,40 @@ export function LoginPage() {
       <div className="w-full max-w-md rounded-2xl bg-white border border-[#E5E7EB] shadow-sm p-7 sm:p-8 space-y-6">
         <div className="text-center space-y-2">
           <WorkBridgeLogo darkSurface={false} className="justify-center" />
-          <h1 className="font-display text-2xl font-bold text-[#080B55] pt-2">{t('auth.welcomeBack')}</h1>
-          <p className="text-sm text-[#6B7280]">{t('auth.loginSubtitle')}</p>
+          <h1 className="font-display text-2xl font-bold text-[#080B55] pt-2">
+            {isWorkerPortal
+              ? t('auth.workerPortalTitle')
+              : isEmployerPortal
+                ? t('auth.employerPortalTitle')
+                : t('auth.welcomeBack')}
+          </h1>
+          <p className="text-sm text-[#6B7280]">
+            {isWorkerPortal
+              ? t('auth.workerPortalSubtitle')
+              : isEmployerPortal
+                ? t('auth.employerPortalSubtitle')
+                : t('auth.loginSubtitle')}
+          </p>
         </div>
 
         {error && <FeedbackBanner message={error} type="error" onClose={() => setError('')} />}
+
+        {demoParam && (
+          <div className="rounded-xl bg-[#080B55] text-white p-3.5 space-y-2">
+            <p className="text-[11px] font-semibold tracking-wider text-[#FFC928] uppercase">
+              {t('quickDemo.kicker')}
+            </p>
+            <p className="text-xs text-white/85 font-mono truncate">{demoParam}</p>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={handleSeededDemoLogin}
+              className="w-full rounded-lg bg-[#FFC928] py-2 text-xs font-bold text-[#080B55] hover:bg-[#F0B810] disabled:opacity-60"
+            >
+              {loading ? t('quickDemo.signingIn') : t('quickDemo.useBtn')}
+            </button>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
@@ -137,39 +188,84 @@ export function LoginPage() {
           <p className="text-xs font-medium text-[#6B7280] text-center">
             {t('auth.explorePreview')}
           </p>
-          <div className="grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={() => handleDemo('worker')}
-              disabled={loading}
-              className="rounded-lg border border-[#E5E7EB] py-2 text-xs font-semibold text-[#080B55] hover:bg-[#F5F6FA]"
-            >
-              {t('auth.tryWorkerDemo')}
-            </button>
-            <button
-              type="button"
-              onClick={() => handleDemo('employer')}
-              disabled={loading}
-              className="rounded-lg border border-[#E5E7EB] py-2 text-xs font-semibold text-[#080B55] hover:bg-[#F5F6FA]"
-            >
-              {t('auth.tryEmployerDemo')}
-            </button>
+          <div className={`grid gap-2.5 ${isWorkerPortal || isEmployerPortal ? 'grid-cols-1' : 'grid-cols-2'}`}>
+            {!isEmployerPortal && (
+              <button
+                type="button"
+                onClick={() => handleDemo('worker')}
+                disabled={loading}
+                className="rounded-lg border border-[#E5E7EB] py-2 text-xs font-semibold text-[#080B55] hover:bg-[#F5F6FA]"
+              >
+                {t('auth.tryWorkerDemo')}
+              </button>
+            )}
+            {!isWorkerPortal && (
+              <button
+                type="button"
+                onClick={() => handleDemo('employer')}
+                disabled={loading}
+                className="rounded-lg border border-[#E5E7EB] py-2 text-xs font-semibold text-[#080B55] hover:bg-[#F5F6FA]"
+              >
+                {t('auth.tryEmployerDemo')}
+              </button>
+            )}
           </div>
         </div>
 
-        <div className="text-center text-sm text-[#6B7280] space-y-1">
+        <div className="text-center text-sm text-[#6B7280] space-y-1.5">
           <p>
             {t('auth.newToWorkbridge')}{' '}
-            <Link to="/register" className="font-semibold text-[#080B55] hover:underline">
+            <Link
+              to={
+                isWorkerPortal
+                  ? '/register?portal=worker'
+                  : isEmployerPortal
+                    ? '/register?portal=employer'
+                    : '/register'
+              }
+              state={{ skipEntryPopup: true }}
+              className="font-semibold text-[#080B55] hover:underline"
+            >
               {t('auth.createAccount')}
             </Link>
           </p>
-          <p className="text-xs pt-1">
-            {t('auth.staffAdmin')}{' '}
+          {isWorkerPortal && (
+            <p className="text-xs">
+              {t('auth.switchToEmployer')}{' '}
+              <Link
+                to="/login?portal=employer"
+                state={{ skipEntryPopup: true }}
+                className="font-semibold text-[#17165F] hover:underline"
+              >
+                {t('auth.employerPortalTitle')}
+              </Link>
+            </p>
+          )}
+          {isEmployerPortal && (
+            <p className="text-xs">
+              {t('auth.switchToWorker')}{' '}
+              <Link
+                to="/login?portal=worker"
+                state={{ skipEntryPopup: true }}
+                className="font-semibold text-[#17165F] hover:underline"
+              >
+                {t('auth.workerPortalTitle')}
+              </Link>
+            </p>
+          )}
+          <div className="pt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs">
+            <Link to="/support-manager/login" className="font-semibold text-[#17165F] hover:underline">
+              {t('auth.supportPortalLink')}
+            </Link>
+            <span>·</span>
+            <Link to="/verification-manager/login" className="font-semibold text-[#17165F] hover:underline">
+              {t('auth.verificationPortalLink')}
+            </Link>
+            <span>·</span>
             <Link to="/admin-login" className="font-semibold text-[#17165F] hover:underline">
               {t('auth.adminConsoleLink')}
             </Link>
-          </p>
+          </div>
         </div>
       </div>
 
@@ -205,8 +301,17 @@ export function RegisterPage() {
   const { register } = useAuth();
   const { t } = useLanguage();
 
-  const initialRole = params.get('role') === 'employer' ? 'employer' : 'worker';
+  const portalParam = params.get('portal');
+  const isLockedPortal = portalParam === 'worker' || portalParam === 'employer';
+  const initialRole =
+    portalParam === 'employer' || params.get('role') === 'employer' ? 'employer' : 'worker';
   const [role, setRole] = useState<'worker' | 'employer'>(initialRole);
+  useEffect(() => {
+    if (portalParam === 'worker' || portalParam === 'employer') setRole(portalParam);
+    else if (params.get('role') === 'employer' || params.get('role') === 'worker') {
+      setRole(params.get('role') === 'employer' ? 'employer' : 'worker');
+    }
+  }, [portalParam, params]);
   const [categories, setCategories] = useState<JobCategory[]>([]);
   const [showPwd, setShowPwd] = useState(false);
   const [showConfirmPwd, setShowConfirmPwd] = useState(false);
@@ -300,33 +405,61 @@ export function RegisterPage() {
       <div className="w-full max-w-2xl rounded-2xl bg-white border border-[#E5E7EB] shadow-sm p-7 sm:p-8 space-y-6">
         <div className="text-center space-y-1.5">
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#080B55]">
-            {t('auth.registerTitle')}
+            {isLockedPortal
+              ? role === 'worker'
+                ? t('auth.workerRegisterTitle')
+                : t('auth.employerRegisterTitle')
+              : t('auth.registerTitle')}
           </h1>
           <p className="text-sm text-[#6B7280]">
-            {t('auth.registerSubtitleFull')}
+            {isLockedPortal
+              ? role === 'worker'
+                ? t('auth.workerPortalSubtitle')
+                : t('auth.employerPortalSubtitle')
+              : t('auth.registerSubtitleFull')}
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#F5F6FA] border border-[#E5E7EB]">
-          <button
-            type="button"
-            onClick={() => setRole('worker')}
-            className={`rounded-lg py-2.5 text-sm font-semibold transition-colors ${
-              role === 'worker' ? 'bg-[#080B55] text-white' : 'text-[#374151] hover:text-[#080B55]'
-            }`}
-          >
-            {t('auth.registerAsWorker')}
-          </button>
-          <button
-            type="button"
-            onClick={() => setRole('employer')}
-            className={`rounded-lg py-2.5 text-sm font-semibold transition-colors ${
-              role === 'employer' ? 'bg-[#080B55] text-white' : 'text-[#374151] hover:text-[#080B55]'
-            }`}
-          >
-            {t('auth.registerAsEmployer')}
-          </button>
-        </div>
+        {!isLockedPortal ? (
+          <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#F5F6FA] border border-[#E5E7EB]">
+            <button
+              type="button"
+              onClick={() => setRole('worker')}
+              className={`rounded-lg py-2.5 text-sm font-semibold transition-colors ${
+                role === 'worker' ? 'bg-[#080B55] text-white' : 'text-[#374151] hover:text-[#080B55]'
+              }`}
+            >
+              {t('auth.registerAsWorker')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setRole('employer')}
+              className={`rounded-lg py-2.5 text-sm font-semibold transition-colors ${
+                role === 'employer' ? 'bg-[#080B55] text-white' : 'text-[#374151] hover:text-[#080B55]'
+              }`}
+            >
+              {t('auth.registerAsEmployer')}
+            </button>
+          </div>
+        ) : (
+          <div className="text-center text-xs text-[#6B7280]">
+            {role === 'worker' ? (
+              <>
+                {t('auth.switchToEmployer')}{' '}
+                <Link to="/register?portal=employer" className="font-semibold text-[#080B55] hover:underline">
+                  {t('auth.employerRegisterTitle')}
+                </Link>
+              </>
+            ) : (
+              <>
+                {t('auth.switchToWorker')}{' '}
+                <Link to="/register?portal=worker" className="font-semibold text-[#080B55] hover:underline">
+                  {t('auth.workerRegisterTitle')}
+                </Link>
+              </>
+            )}
+          </div>
+        )}
 
         {error && <FeedbackBanner message={error} type="error" onClose={() => setError('')} />}
 
@@ -540,7 +673,17 @@ export function RegisterPage() {
 
         <p className="text-center text-sm text-[#6B7280]">
           {t('auth.alreadyRegistered')}{' '}
-          <Link to="/login" className="font-semibold text-[#080B55] hover:underline">
+          <Link
+            to={
+              role === 'employer'
+                ? '/login?portal=employer'
+                : role === 'worker'
+                  ? '/login?portal=worker'
+                  : '/login'
+            }
+            state={{ skipEntryPopup: true }}
+            className="font-semibold text-[#080B55] hover:underline"
+          >
             {t('auth.signInBtn')}
           </Link>
         </p>
@@ -550,19 +693,25 @@ export function RegisterPage() {
 }
 
 export function AdminLoginPage() {
+  const [params] = useSearchParams();
   const navigate = useNavigate();
-  const { login, bootstrapAdmin } = useAuth();
+  const { login, bootstrapAdmin, demoAccountLogin } = useAuth();
   const { t } = useLanguage();
 
+  const demoParam = params.get('demo') || '';
   const [setupRequired, setSetupRequired] = useState(false);
   const [checking, setChecking] = useState(true);
   const [fullName, setFullName] = useState('');
   const [mobile, setMobile] = useState('');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(demoParam);
   const [password, setPassword] = useState('');
   const [showPwd, setShowPwd] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (demoParam) setEmail(demoParam);
+  }, [demoParam]);
 
   useEffect(() => {
     apiFetch<{ adminSetupRequired: boolean }>('/api/auth/status')
@@ -617,6 +766,34 @@ export function AdminLoginPage() {
         </div>
 
         {error && <FeedbackBanner message={error} type="error" onClose={() => setError('')} />}
+
+        {demoParam && !setupRequired && (
+          <div className="rounded-xl bg-[#080B55] text-white p-3.5 space-y-2">
+            <p className="text-[11px] font-semibold tracking-wider text-[#FFC928] uppercase">
+              {t('quickDemo.kicker')}
+            </p>
+            <p className="text-xs text-white/85 font-mono truncate">{demoParam}</p>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={async () => {
+                setError('');
+                setLoading(true);
+                try {
+                  await demoAccountLogin(demoParam, 'admin');
+                  navigate('/admin', { replace: true });
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : 'Authentication failed.');
+                } finally {
+                  setLoading(false);
+                }
+              }}
+              className="w-full rounded-lg bg-[#FFC928] py-2 text-xs font-bold text-[#080B55] hover:bg-[#F0B810] disabled:opacity-60"
+            >
+              {loading ? t('quickDemo.signingIn') : t('quickDemo.useBtn')}
+            </button>
+          </div>
+        )}
 
         {!checking && (
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -713,5 +890,180 @@ export function AdminLoginPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+function DedicatedStaffLoginPage({
+  portal,
+  titleKey,
+  subtitleKey,
+  redirectPath,
+  placeholderEmail,
+  icon,
+}: {
+  portal: 'support' | 'verification';
+  titleKey: string;
+  subtitleKey: string;
+  redirectPath: string;
+  placeholderEmail: string;
+  icon: React.ReactNode;
+}) {
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const { login, demoAccountLogin } = useAuth();
+  const { t } = useLanguage();
+  const demoParam = params.get('demo') || '';
+  const [email, setEmail] = useState(demoParam);
+  const [password, setPassword] = useState('');
+  const [showPwd, setShowPwd] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (demoParam) setEmail(demoParam);
+  }, [demoParam]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      await login(email, password, portal);
+      navigate(redirectPath, { replace: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Sign-in failed.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#080B55] flex flex-col items-center justify-center px-4 py-12 relative">
+      <div className="absolute top-4 right-4">
+        <LanguageSelect variant="dark" compact id={`${portal}-login-lang`} />
+      </div>
+      <div className="w-full max-w-md rounded-2xl bg-white p-7 sm:p-8 shadow-2xl space-y-6">
+        <div className="text-center space-y-2">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[#080B55] text-[#FFC928]">
+            {icon}
+          </div>
+          <h1 className="font-display text-2xl font-bold text-[#080B55]">{t(titleKey)}</h1>
+          <p className="text-xs text-[#6B7280] leading-relaxed">{t(subtitleKey)}</p>
+        </div>
+
+        {error && <FeedbackBanner message={error} type="error" onClose={() => setError('')} />}
+
+        {demoParam && (
+          <div className="rounded-xl bg-[#080B55] text-white p-3.5 space-y-2">
+            <p className="text-[11px] font-semibold tracking-wider text-[#FFC928] uppercase">
+              {t('quickDemo.kicker')}
+            </p>
+            <p className="text-xs text-white/85 font-mono truncate">{demoParam}</p>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={async () => {
+                setError('');
+                setLoading(true);
+                try {
+                  await demoAccountLogin(demoParam, portal);
+                  navigate(redirectPath, { replace: true });
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : 'Sign-in failed.');
+                } finally {
+                  setLoading(false);
+                }
+              }}
+              className="w-full rounded-lg bg-[#FFC928] py-2 text-xs font-bold text-[#080B55] hover:bg-[#F0B810] disabled:opacity-60"
+            >
+              {loading ? t('quickDemo.signingIn') : t('quickDemo.useBtn')}
+            </button>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-[#374151] mb-1">{t('auth.email')}</label>
+            <input
+              type="email"
+              required
+              autoComplete="username"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder={placeholderEmail}
+              className="w-full rounded-lg border border-[#E5E7EB] px-3.5 py-2.5 text-sm focus:border-[#080B55] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-[#374151] mb-1">{t('auth.password')}</label>
+            <div className="relative">
+              <input
+                type={showPwd ? 'text' : 'password'}
+                required
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full rounded-lg border border-[#E5E7EB] pl-3.5 pr-11 py-2.5 text-sm focus:border-[#080B55] focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPwd((v) => !v)}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-[#6B7280] hover:text-[#080B55]"
+                aria-label={showPwd ? t('auth.hidePassword') : t('auth.showPassword')}
+                title={showPwd ? t('auth.hidePassword') : t('auth.showPassword')}
+              >
+                {showPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full rounded-lg bg-[#FFC928] py-3 text-sm font-bold text-[#080B55] hover:bg-[#F0B810] disabled:opacity-60"
+          >
+            {loading ? t('auth.signingIn') : t('auth.signInBtn')}
+          </button>
+        </form>
+
+        <div className="rounded-lg bg-[#F5F6FA] border border-[#E5E7EB] px-3.5 py-2.5 text-center text-[11px] text-[#4B5563]">
+          {t('auth.staffNoSignup')}
+        </div>
+
+        <div className="flex flex-col items-center gap-1.5 text-center text-xs text-[#6B7280]">
+          <Link to="/login" className="font-semibold text-[#17165F] hover:underline">
+            {t('auth.standardLoginLink')}
+          </Link>
+          <Link to="/" className="font-semibold text-[#080B55] hover:underline">
+            {t('nav.home')}
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function SupportLoginPage() {
+  return (
+    <DedicatedStaffLoginPage
+      portal="support"
+      titleKey="auth.supportLoginTitle"
+      subtitleKey="auth.supportLoginSubtitle"
+      redirectPath="/support-manager/dashboard"
+      placeholderEmail="support@workbridge.demo"
+      icon={<Headset className="w-6 h-6" />}
+    />
+  );
+}
+
+export function VerificationLoginPage() {
+  return (
+    <DedicatedStaffLoginPage
+      portal="verification"
+      titleKey="auth.verificationLoginTitle"
+      subtitleKey="auth.verificationLoginSubtitle"
+      redirectPath="/verification-manager/dashboard"
+      placeholderEmail="verify@workbridge.demo"
+      icon={<ClipboardCheck className="w-6 h-6" />}
+    />
   );
 }

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
+  AlertCircle,
   BarChart3,
   Bell,
   Briefcase,
@@ -11,6 +12,7 @@ import {
   LayoutDashboard,
   LogOut,
   MessageSquare,
+  Pencil,
   PlusCircle,
   Search,
   Settings,
@@ -43,10 +45,12 @@ import {
   ReceiptPrintModal,
   StatusLabel,
 } from '../../components/ui/Primitives.tsx';
+import { SupportChatPanel } from '../../components/SupportChatPanel.tsx';
 import { LanguageSelect } from '../../components/ui/SessionControls.tsx';
 import { apiFetch, downloadCsvFile, formatDate, formatINR } from '../../lib/api.ts';
 import { useAuth } from '../../context/AuthContext.tsx';
 import { useLanguage } from '../../context/LanguageContext.tsx';
+import { DynText } from '../../lib/dynamicTranslator.tsx';
 
 interface EmployerDashboardData {
   profile: EmployerProfile;
@@ -299,9 +303,58 @@ export function EmployerPortal() {
     }
   };
 
+  const [editJob, setEditJob] = useState<JobPosting | null>(null);
+  const [editJobForm, setEditJobForm] = useState({
+    title: '',
+    description: '',
+    dailyWage: 0,
+    vacancies: 1,
+    locationLabel: '',
+    city: '',
+    workingHours: '',
+    instructions: '',
+    contactInfo: '',
+  });
+
+  const openEditJob = (job: JobPosting) => {
+    setEditJob(job);
+    setEditJobForm({
+      title: job.title,
+      description: job.description,
+      dailyWage: job.dailyWage,
+      vacancies: job.vacancies,
+      locationLabel: job.locationLabel,
+      city: job.city,
+      workingHours: job.workingHours,
+      instructions: job.instructions,
+      contactInfo: job.contactInfo || '',
+    });
+  };
+
+  const handleSaveResubmitJob = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editJob) return;
+    try {
+      await apiFetch(`/api/employer/jobs/${editJob.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          ...editJobForm,
+          dailyWage: Number(editJobForm.dailyWage),
+          vacancies: Number(editJobForm.vacancies),
+          resubmitForVerification: true,
+        }),
+      });
+      setEditJob(null);
+      setFeedback({ msg: t('ver.submittedForReview'), type: 'success' });
+      await loadAll();
+    } catch (err) {
+      setFeedback({ msg: err instanceof Error ? err.message : 'Update failed.', type: 'error' });
+    }
+  };
+
   const handleCreateJob = async (status: 'active' | 'draft') => {
     try {
-      await apiFetch('/api/employer/jobs', {
+      const res = await apiFetch<{ job?: JobPosting }>('/api/employer/jobs', {
         method: 'POST',
         body: JSON.stringify({
           ...jobForm,
@@ -311,8 +364,14 @@ export function EmployerPortal() {
           status,
         }),
       });
+      const resultingStatus = res.job?.status;
       setFeedback({
-        msg: status === 'active' ? 'Job published successfully.' : 'Job saved as draft.',
+        msg:
+          status === 'draft'
+            ? 'Job saved as draft.'
+            : resultingStatus === 'pending_verification'
+              ? t('ver.submittedForReview')
+              : 'Job published successfully.',
         type: 'success',
       });
       setJobForm({ ...jobForm, title: '', description: '', locationLabel: '' });
@@ -497,7 +556,7 @@ export function EmployerPortal() {
                 <div className="rounded-2xl bg-[#080B55] text-white p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
                   <div>
                     <h2 className="font-display text-2xl font-bold">
-                      {profile?.businessName || user?.fullName}
+                      <DynText text={profile?.businessName || user?.fullName} mode="name" />
                     </h2>
                     <p className="text-sm text-white/75 mt-1">
                       {t('ep.verificationLabel')} <strong className="text-[#FFC928] capitalize">{profile?.verificationStatus}</strong> · {t('ep.remainingVacancies')} <strong className="text-[#FFC928] tabular-nums">{dash.stats.remainingVacancies}</strong>
@@ -539,8 +598,8 @@ export function EmployerPortal() {
                       {dash.recentApplications.map((a) => (
                         <div key={a.id} className="py-3 flex items-center justify-between gap-3 text-sm">
                           <div className="min-w-0">
-                            <p className="font-semibold text-[#0F172A] truncate">{a.worker?.fullName}</p>
-                            <p className="text-xs text-[#6B7280] truncate">{a.job?.title}</p>
+                            <p className="font-semibold text-[#0F172A] truncate"><DynText text={a.worker?.fullName} mode="name" /></p>
+                            <p className="text-xs text-[#6B7280] truncate"><DynText text={a.job?.title} /></p>
                           </div>
                           <StatusLabel status={a.status} />
                         </div>
@@ -557,7 +616,7 @@ export function EmployerPortal() {
                       return (
                         <div key={b.id} className="space-y-1.5">
                           <div className="flex items-center justify-between text-xs">
-                            <span className="font-semibold text-[#0F172A] truncate">{b.jobTitle}</span>
+                            <span className="font-semibold text-[#0F172A] truncate"><DynText text={b.jobTitle} /></span>
                             <span className="font-mono text-[#080B55] tabular-nums">{b.workersConfirmed}/{b.workersRequired}</span>
                           </div>
                           <div className="h-2 rounded-full bg-[#E5E7EB] overflow-hidden">
@@ -726,6 +785,10 @@ export function EmployerPortal() {
             {section === 'post-job' && (
               <div className="rounded-xl bg-white border border-[#E5E7EB] p-6 space-y-5 max-w-4xl">
                 <h2 className="font-display text-xl font-bold text-[#080B55]">{t('ep.postJobHeading')}</h2>
+                <div className="rounded-lg bg-[#EEF2FF] border border-[#C7D2FE] px-4 py-3 text-xs font-medium text-[#17165F] flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{t('ver.pendingBanner')}</span>
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="sm:col-span-2">
                     <label className="block text-xs font-medium text-[#374151] mb-1">{t('ep.jobTitle')}</label>
@@ -943,30 +1006,62 @@ export function EmployerPortal() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E5E7EB]">
-                    {jobs.map((j) => (
-                      <tr key={j.id}>
-                        <td className="px-4 py-3 font-semibold text-[#0F172A]">
-                          {j.title}
-                          {j.isUrgent && <span className="ml-2 text-xs text-[#DC2626]">{t('jobCard.urgentHiring')}</span>}
-                        </td>
-                        <td className="px-4 py-3 text-[#4B5563]">{j.city}</td>
-                        <td className="px-4 py-3 text-right font-mono tabular-nums">{formatINR(j.dailyWage)}</td>
-                        <td className="px-4 py-3 text-right font-mono tabular-nums">{j.applicantsCount || 0}</td>
-                        <td className="px-4 py-3 text-right font-mono tabular-nums">{j.confirmedCount || 0}/{j.vacancies}</td>
-                        <td className="px-4 py-3"><StatusLabel status={j.status} /></td>
-                        <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
-                          {j.status === 'active' && (
-                            <button type="button" onClick={() => handleJobStatus(j.id, 'paused')} className="text-xs font-medium text-[#B45309] hover:underline">{t('ep.pause')}</button>
-                          )}
-                          {(j.status === 'paused' || j.status === 'draft') && (
-                            <button type="button" onClick={() => handleJobStatus(j.id, 'active')} className="text-xs font-medium text-[#16A34A] hover:underline">{t('ep.publish')}</button>
-                          )}
-                          {j.status !== 'closed' && (
-                            <button type="button" onClick={() => handleJobStatus(j.id, 'closed')} className="text-xs font-medium text-[#6B7280] hover:underline">{t('ep.closeJob')}</button>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
+                    {jobs.map((j) => {
+                      const canResubmit =
+                        j.status === 'rejected' ||
+                        j.status === 'changes_required' ||
+                        j.status === 'draft';
+                      const statusKey = `ver.status_${j.status}`;
+                      const localizedStatus = t(statusKey);
+                      return (
+                        <tr key={j.id}>
+                          <td className="px-4 py-3 font-semibold text-[#0F172A]">
+                            <div>
+                              <DynText text={j.title} />
+                              {j.isUrgent && <span className="ml-2 text-xs text-[#DC2626]">{t('jobCard.urgentHiring')}</span>}
+                            </div>
+                            {j.rejectionReason && (j.status === 'rejected' || j.status === 'changes_required') && (
+                              <p className="mt-1 text-[11px] font-normal text-[#DC2626] max-w-xs">
+                                {t('ver.rejectedNotice')} <DynText text={j.rejectionReason} mode="mixed" />
+                              </p>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-[#4B5563]"><DynText text={j.city} mode="name" /></td>
+                          <td className="px-4 py-3 text-right font-mono tabular-nums">{formatINR(j.dailyWage)}</td>
+                          <td className="px-4 py-3 text-right font-mono tabular-nums">{j.applicantsCount || 0}</td>
+                          <td className="px-4 py-3 text-right font-mono tabular-nums">{j.confirmedCount || 0}/{j.vacancies}</td>
+                          <td className="px-4 py-3">
+                            {localizedStatus !== statusKey ? (
+                              <span className="inline-block text-xs font-semibold text-[#080B55] whitespace-nowrap">
+                                {localizedStatus}
+                              </span>
+                            ) : (
+                              <StatusLabel status={j.status} />
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
+                            {canResubmit && (
+                              <button
+                                type="button"
+                                onClick={() => openEditJob(j)}
+                                className="inline-flex items-center gap-1 text-xs font-semibold text-[#080B55] hover:underline"
+                              >
+                                <Pencil className="w-3 h-3" /> {t('ver.editResubmit')}
+                              </button>
+                            )}
+                            {j.status === 'active' && (
+                              <button type="button" onClick={() => handleJobStatus(j.id, 'paused')} className="text-xs font-medium text-[#B45309] hover:underline">{t('ep.pause')}</button>
+                            )}
+                            {j.status === 'paused' && (
+                              <button type="button" onClick={() => handleJobStatus(j.id, 'active')} className="text-xs font-medium text-[#16A34A] hover:underline">{t('ep.publish')}</button>
+                            )}
+                            {j.status !== 'closed' && j.status !== 'removed' && (
+                              <button type="button" onClick={() => handleJobStatus(j.id, 'closed')} className="text-xs font-medium text-[#6B7280] hover:underline">{t('ep.closeJob')}</button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -990,11 +1085,11 @@ export function EmployerPortal() {
                     {visibleApps.map((a) => (
                       <tr key={a.id}>
                         <td className="px-4 py-3">
-                          <p className="font-semibold text-[#0F172A]">{a.worker?.fullName}</p>
-                          <p className="text-xs text-[#6B7280]">{a.worker?.city} · {a.worker?.mobile}</p>
+                          <p className="font-semibold text-[#0F172A]"><DynText text={a.worker?.fullName} mode="name" /></p>
+                          <p className="text-xs text-[#6B7280]"><DynText text={a.worker?.city} mode="name" /> · {a.worker?.mobile}</p>
                         </td>
-                        <td className="px-4 py-3 text-[#374151]">{a.job?.title}</td>
-                        <td className="px-4 py-3 text-xs text-[#6B7280]">{a.worker?.skills.join(', ')}</td>
+                        <td className="px-4 py-3 text-[#374151]"><DynText text={a.job?.title} /></td>
+                        <td className="px-4 py-3 text-xs text-[#6B7280]"><DynText text={a.worker?.skills.join(', ')} /></td>
                         <td className="px-4 py-3 text-right font-mono tabular-nums">{formatINR(a.worker?.expectedDailyWage || 0)}</td>
                         <td className="px-4 py-3"><StatusLabel status={a.status} /></td>
                         <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
@@ -1044,12 +1139,12 @@ export function EmployerPortal() {
                       <div key={w.userId} className="rounded-xl bg-white border border-[#E5E7EB] p-5 space-y-2">
                         <div className="flex items-start justify-between gap-2">
                           <div>
-                            <h3 className="font-display text-sm font-bold text-[#080B55]">{w.fullName}</h3>
-                            <p className="text-xs text-[#6B7280]">{w.categoryName} · {w.city}</p>
+                            <h3 className="font-display text-sm font-bold text-[#080B55]"><DynText text={w.fullName} mode="name" /></h3>
+                            <p className="text-xs text-[#6B7280]"><DynText text={w.categoryName} /> · <DynText text={w.city} mode="name" /></p>
                           </div>
                           <StatusLabel status={w.verificationStatus} />
                         </div>
-                        <p className="text-xs text-[#4B5563]">{t('ep.skillsLabel')} {w.skills.join(' · ') || 'General'}</p>
+                        <p className="text-xs text-[#4B5563]">{t('ep.skillsLabel')} <DynText text={w.skills.join(' · ') || 'General'} /></p>
                         <div className="pt-2 border-t border-[#F1F5F9] flex items-center justify-between text-xs">
                           <span className="font-mono font-semibold text-[#080B55] tabular-nums">{formatINR(w.expectedDailyWage)}{t('jobs.perDay')}</span>
                           <span className="text-[#6B7280]">{w.experienceYears} {t('ep.yrsExp')}</span>
@@ -1080,8 +1175,8 @@ export function EmployerPortal() {
                   <div key={u.id} className="rounded-xl bg-white border border-[#E5E7EB] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
                       <p className="text-xs text-[#DC2626] font-semibold">{t('ep.urgencyLabel')} {u.urgencyLevel} {u.isDemoData ? '· Demo Data' : ''}</p>
-                      <h3 className="font-display text-base font-bold text-[#080B55]">{u.jobTitle}</h3>
-                      <p className="text-xs text-[#6B7280]">{u.city} · {t('ep.joining')} {formatDate(u.joiningDate)} · {formatINR(u.dailyWage)}{t('jobs.perDay')}</p>
+                      <h3 className="font-display text-base font-bold text-[#080B55]"><DynText text={u.jobTitle} /></h3>
+                      <p className="text-xs text-[#6B7280]"><DynText text={u.city} mode="name" /> · {t('ep.joining')} {formatDate(u.joiningDate)} · {formatINR(u.dailyWage)}{t('jobs.perDay')}</p>
                     </div>
                     <div className="flex gap-6 text-center text-xs tabular-nums">
                       <div><p className="font-mono text-base font-bold">{u.workersRequired}</p><p className="text-[#6B7280]">{t('home.bulkRequired')}</p></div>
@@ -1116,8 +1211,8 @@ export function EmployerPortal() {
                       <div key={b.id} className="rounded-xl bg-white border border-[#E5E7EB] p-6 space-y-4">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                           <div>
-                            <p className="text-xs text-[#6B7280]">{b.isDemoData ? 'Demonstration Data · ' : ''}{b.city}</p>
-                            <h3 className="font-display text-lg font-bold text-[#080B55]">{b.jobTitle}</h3>
+                            <p className="text-xs text-[#6B7280]">{b.isDemoData ? 'Demonstration Data · ' : ''}<DynText text={b.city} mode="name" /></p>
+                            <h3 className="font-display text-lg font-bold text-[#080B55]"><DynText text={b.jobTitle} /></h3>
                           </div>
                           <div className="flex items-center gap-3">
                             <StatusLabel status={b.status} />
@@ -1242,7 +1337,7 @@ export function EmployerPortal() {
                       {attendance.map((r) => (
                         <tr key={r.id}>
                           <td className="px-4 py-3 font-mono text-xs tabular-nums">{r.workDate}</td>
-                          <td className="px-4 py-3 font-medium">{r.workerName}</td>
+                          <td className="px-4 py-3 font-medium"><DynText text={r.workerName} mode="name" /></td>
                           <td className="px-4 py-3 font-mono text-xs tabular-nums">{r.checkIn} – {r.checkOut || '—'}</td>
                           <td className="px-4 py-3 text-right font-mono tabular-nums">{r.hoursWorked}</td>
                           <td className="px-4 py-3"><StatusLabel status={r.status} /></td>
@@ -1280,8 +1375,8 @@ export function EmployerPortal() {
                     {wages.map((w) => (
                       <tr key={w.id}>
                         <td className="px-4 py-3">
-                          <p className="font-semibold text-[#0F172A]">{w.workerName}</p>
-                          <p className="text-xs text-[#6B7280]">{w.jobTitle}</p>
+                          <p className="font-semibold text-[#0F172A]"><DynText text={w.workerName} mode="name" /></p>
+                          <p className="text-xs text-[#6B7280]"><DynText text={w.jobTitle} /></p>
                         </td>
                         <td className="px-4 py-3 text-right font-mono tabular-nums">{formatINR(w.dailyWage)}</td>
                         <td className="px-4 py-3 text-right font-mono tabular-nums">{w.approvedDays}</td>
@@ -1336,8 +1431,8 @@ export function EmployerPortal() {
                     {payments.map((p) => (
                       <tr key={p.id}>
                         <td className="px-4 py-3 font-mono text-xs">{p.receiptNo}</td>
-                        <td className="px-4 py-3 font-medium">{p.workerName}</td>
-                        <td className="px-4 py-3 text-xs">{p.paymentMethod}</td>
+                        <td className="px-4 py-3 font-medium"><DynText text={p.workerName} mode="name" /></td>
+                        <td className="px-4 py-3 text-xs"><DynText text={p.paymentMethod} /></td>
                         <td className="px-4 py-3 text-xs text-[#6B7280]">{formatDate(p.recordedAt)}</td>
                         <td className="px-4 py-3 text-right font-mono font-semibold text-[#16A34A] tabular-nums">{formatINR(p.amount)}</td>
                         <td className="px-4 py-3 text-right">
@@ -1381,9 +1476,9 @@ export function EmployerPortal() {
               <div className="rounded-xl bg-white border border-[#E5E7EB] divide-y divide-[#E5E7EB]">
                 {notifications.map((n) => (
                   <div key={n.id} className="p-5">
-                    <p className="text-xs text-[#6B7280]">{n.category} · {formatDate(n.createdAt)}</p>
-                    <h3 className="text-sm font-bold text-[#080B55] mt-0.5">{n.title}</h3>
-                    <p className="text-xs text-[#4B5563] mt-1">{n.message}</p>
+                    <p className="text-xs text-[#6B7280]"><DynText text={n.category} /> · {formatDate(n.createdAt)}</p>
+                    <h3 className="text-sm font-bold text-[#080B55] mt-0.5"><DynText text={n.title} mode="mixed" /></h3>
+                    <p className="text-xs text-[#4B5563] mt-1"><DynText text={n.message} mode="mixed" /></p>
                   </div>
                 ))}
                 {notifications.length === 0 && (
@@ -1394,23 +1489,7 @@ export function EmployerPortal() {
 
             {/* SUPPORT */}
             {section === 'support' && (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <form onSubmit={handleSubmitComplaint} className="lg:col-span-5 rounded-xl bg-white border border-[#E5E7EB] p-5 space-y-3 h-fit">
-                  <h2 className="font-display text-base font-bold text-[#080B55]">{t('ep.raiseSupportTitle')}</h2>
-                  <input type="text" required placeholder={t('wp.subjectPlaceholder')} value={complaintForm.subject} onChange={(e) => setComplaintForm({ ...complaintForm, subject: e.target.value })} className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm" />
-                  <textarea rows={4} required placeholder={t('ep.describeReqPlaceholder')} value={complaintForm.description} onChange={(e) => setComplaintForm({ ...complaintForm, description: e.target.value })} className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm" />
-                  <button type="submit" className="w-full rounded-lg bg-[#FFC928] py-2.5 text-sm font-bold text-[#080B55]">{t('wp.submitTicket')}</button>
-                </form>
-                <div className="lg:col-span-7 rounded-xl bg-white border border-[#E5E7EB] divide-y divide-[#E5E7EB]">
-                  {complaints.map((c) => (
-                    <div key={c.id} className="p-5 space-y-1">
-                      <div className="flex justify-between"><span className="font-mono text-xs text-[#6B7280]">{c.ticketNo}</span><StatusLabel status={c.status} /></div>
-                      <h3 className="text-sm font-bold text-[#0F172A]">{c.subject}</h3>
-                      <p className="text-xs text-[#4B5563]">{c.description}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <SupportChatPanel role="employer" jobs={jobs} onUpdated={loadAll} />
             )}
 
             {/* SETTINGS */}
@@ -1474,6 +1553,51 @@ export function EmployerPortal() {
             <input type="text" value={payForm.referenceNote} onChange={(e) => setPayForm({ ...payForm, referenceNote: e.target.value })} placeholder={t('ep.refNotePlaceholder')} className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm" />
           </div>
           <button type="submit" className="w-full rounded-lg bg-[#FFC928] py-2.5 text-sm font-bold text-[#080B55]">{t('ep.savePaymentReceipt')}</button>
+        </form>
+      </Modal>
+
+      <Modal open={Boolean(editJob)} title={t('ver.editResubmit')} onClose={() => setEditJob(null)} maxWidth="max-w-xl">
+        <form onSubmit={handleSaveResubmitJob} className="space-y-3">
+          {editJob?.rejectionReason && (
+            <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-xs text-[#DC2626]">
+              <strong>{t('ver.rejectedNotice')}</strong> {editJob.rejectionReason}
+            </div>
+          )}
+          <div>
+            <label className="block text-xs font-medium text-[#374151] mb-1">{t('ep.jobTitle')}</label>
+            <input type="text" required value={editJobForm.title} onChange={(e) => setEditJobForm({ ...editJobForm, title: e.target.value })} className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-[#374151] mb-1">{t('ep.description')}</label>
+            <textarea rows={3} required value={editJobForm.description} onChange={(e) => setEditJobForm({ ...editJobForm, description: e.target.value })} className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm" />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-[#374151] mb-1">{t('ep.dailyWage')}</label>
+              <input type="number" min={100} required value={editJobForm.dailyWage} onChange={(e) => setEditJobForm({ ...editJobForm, dailyWage: Number(e.target.value) })} className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#374151] mb-1">{t('ep.vacancies')}</label>
+              <input type="number" min={1} required value={editJobForm.vacancies} onChange={(e) => setEditJobForm({ ...editJobForm, vacancies: Number(e.target.value) })} className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm" />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-[#374151] mb-1">{t('ep.locationLabel')}</label>
+              <input type="text" required value={editJobForm.locationLabel} onChange={(e) => setEditJobForm({ ...editJobForm, locationLabel: e.target.value })} className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#374151] mb-1">{t('auth.city')}</label>
+              <input type="text" required value={editJobForm.city} onChange={(e) => setEditJobForm({ ...editJobForm, city: e.target.value })} className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm" />
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-[#374151] mb-1">{t('ver.contactInfo')}</label>
+            <input type="text" value={editJobForm.contactInfo} onChange={(e) => setEditJobForm({ ...editJobForm, contactInfo: e.target.value })} className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm" />
+          </div>
+          <button type="submit" className="w-full rounded-lg bg-[#FFC928] py-2.5 text-sm font-bold text-[#080B55] hover:bg-[#F0B810]">
+            {t('ver.resubmitBtn')}
+          </button>
         </form>
       </Modal>
 

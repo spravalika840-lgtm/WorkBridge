@@ -1,4 +1,4 @@
-import type { ActionKey, ModuleKey, PublicUser } from '../../shared/types.ts';
+import type { ActionKey, LanguageCode, ModuleKey, PublicUser } from '../../shared/types.ts';
 
 let memoryToken: string | null = null;
 
@@ -65,6 +65,43 @@ export function formatDate(iso: string): string {
   });
 }
 
+const DATE_LOCALES: Record<LanguageCode, string> = {
+  en: 'en-IN',
+  kn: 'kn-IN',
+  hi: 'hi-IN',
+  te: 'te-IN',
+  ta: 'ta-IN',
+  ml: 'ml-IN',
+};
+
+export function formatDateLocale(iso: string, lang: LanguageCode = 'en'): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  try {
+    return d.toLocaleDateString(DATE_LOCALES[lang] || 'en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+  } catch {
+    return formatDate(iso);
+  }
+}
+
+export function formatDateTime(iso: string): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
 export function hasClientPermission(
   user: PublicUser | null,
   moduleKey: ModuleKey,
@@ -81,6 +118,8 @@ export function hasClientPermission(
 export function getDashboardPathForRole(role: PublicUser['role']): string {
   if (role === 'worker') return '/worker';
   if (role === 'employer') return '/employer';
+  if (role === 'support_manager') return '/support-manager/dashboard';
+  if (role === 'verification_manager') return '/verification-manager/dashboard';
   return '/admin';
 }
 

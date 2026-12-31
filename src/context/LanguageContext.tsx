@@ -8,7 +8,14 @@ const STORAGE_KEY = 'wb_lang';
 const EXPLICIT_KEY = 'wb_lang_explicit';
 
 function isValidLang(value: string | null | undefined): value is LanguageCode {
-  return value === 'en' || value === 'kn' || value === 'hi' || value === 'te';
+  return (
+    value === 'en' ||
+    value === 'kn' ||
+    value === 'hi' ||
+    value === 'te' ||
+    value === 'ta' ||
+    value === 'ml'
+  );
 }
 
 function readStoredLang(): { lang: LanguageCode; explicit: boolean } {

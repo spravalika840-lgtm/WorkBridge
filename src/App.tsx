@@ -13,10 +13,18 @@ import {
   ForEmployersPage,
   HowItWorksPage,
 } from './pages/InfoPages.tsx';
-import { AdminLoginPage, LoginPage, RegisterPage } from './pages/AuthPages.tsx';
+import {
+  AdminLoginPage,
+  LoginPage,
+  RegisterPage,
+  SupportLoginPage,
+  VerificationLoginPage,
+} from './pages/AuthPages.tsx';
 import { WorkerPortal } from './pages/worker/WorkerPortal.tsx';
 import { EmployerPortal } from './pages/employer/EmployerPortal.tsx';
 import { AdminPortal } from './pages/admin/AdminPortal.tsx';
+import { SupportManagerPortal } from './pages/support/SupportManagerPortal.tsx';
+import { VerificationManagerPortal } from './pages/verification/VerificationManagerPortal.tsx';
 import type { RoleSlug } from '../shared/types.ts';
 
 function RequireRole({
@@ -115,6 +123,10 @@ export default function App() {
               }
             />
             <Route path="/admin-login" element={<AdminLoginPage />} />
+            <Route path="/support-manager/login" element={<SupportLoginPage />} />
+            <Route path="/verification-manager/login" element={<VerificationLoginPage />} />
+            <Route path="/support/login" element={<Navigate to="/support-manager/login" replace />} />
+            <Route path="/verification/login" element={<Navigate to="/verification-manager/login" replace />} />
 
             {/* Role-Protected Portal Routes (enforces effective activeRole) */}
             <Route
@@ -133,6 +145,30 @@ export default function App() {
                 </RequireRole>
               }
             />
+            <Route
+              path="/support-manager/dashboard/*"
+              element={
+                <RequireRole
+                  roles={['support_manager']}
+                  redirectTo="/support-manager/login"
+                >
+                  <SupportManagerPortal />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="/verification-manager/dashboard/*"
+              element={
+                <RequireRole
+                  roles={['verification_manager']}
+                  redirectTo="/verification-manager/login"
+                >
+                  <VerificationManagerPortal />
+                </RequireRole>
+              }
+            />
+            <Route path="/support/*" element={<Navigate to="/support-manager/dashboard" replace />} />
+            <Route path="/verification/*" element={<Navigate to="/verification-manager/dashboard" replace />} />
             <Route
               path="/admin/*"
               element={

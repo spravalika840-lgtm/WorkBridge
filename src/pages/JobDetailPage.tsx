@@ -13,11 +13,13 @@ import {
   Home,
 } from 'lucide-react';
 import type { JobPosting } from '../../shared/types.ts';
-import { apiFetch, formatDate, formatINR } from '../lib/api.ts';
+import { apiFetch, formatDateLocale, formatINR } from '../lib/api.ts';
 import { FeedbackBanner, getJobImageUrl, LoadingRows } from '../components/ui/Primitives.tsx';
 import { JobVoiceExplainer } from '../components/JobVoiceExplainer.tsx';
 import { useAuth } from '../context/AuthContext.tsx';
 import { useLanguage } from '../context/LanguageContext.tsx';
+import { useJobTranslations } from '../hooks/useJobTranslations.ts';
+import { DynText } from '../lib/dynamicTranslator.tsx';
 
 export function JobDetailPage() {
   const { id } = useParams();
@@ -39,6 +41,13 @@ export function JobDetailPage() {
   const [saved, setSaved] = useState(false);
   const [applied, setApplied] = useState(false);
   const [feedback, setFeedback] = useState<{ msg: string; type: 'success' | 'error' | 'info' } | null>(null);
+  const {
+    lang,
+    translating: jobTranslating,
+    translateError: jobTranslateError,
+    getTranslated,
+    retryTranslate,
+  } = useJobTranslations(job ? [job] : []);
 
   useEffect(() => {
     if (!id) return;
@@ -123,6 +132,18 @@ export function JobDetailPage() {
     );
   }
 
+  const tr = getTranslated(job);
+  const jobTitle = tr?.title || job.title;
+  const categoryLabel = tr?.categoryName || job.categoryName;
+  const employerLabel = tr?.employerName || job.employerName;
+  const descriptionText = tr?.description || job.description;
+  const skillsList = tr?.requiredSkills?.length ? tr.requiredSkills : job.requiredSkills;
+  const jobTypeLabel = tr?.jobType || t(`jobCard.jobType_${job.jobType}`) || job.jobType;
+  const payFreqLabel = tr?.paymentFrequency || job.paymentFrequency;
+  const instructionsText = tr?.instructions || job.instructions;
+  const locationText = tr?.locationLabel || job.locationLabel;
+  const cityText = tr?.city || job.city;
+
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       <Link
@@ -140,25 +161,42 @@ export function JobDetailPage() {
         />
       )}
 
+      {(jobTranslating || jobTranslateError) && (
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-[#E5E7EB] bg-white px-3.5 py-2 text-xs text-[#374151]">
+          <span>
+            {jobTranslating ? t('jobCard.translating') : `${t('jobCard.translateError')} ${jobTranslateError}`}
+          </span>
+          {jobTranslateError && (
+            <button
+              type="button"
+              onClick={retryTranslate}
+              className="font-semibold text-[#080B55] underline shrink-0"
+            >
+              {t('jobCard.retryTranslate')}
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-8 space-y-6">
           <div className="rounded-2xl bg-white border border-[#E5E7EB] overflow-hidden">
             <div className="relative h-52 w-full bg-[#080B55]">
               <img
                 src={getJobImageUrl(job.categoryId)}
-                alt={job.title}
+                alt={jobTitle}
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-cover"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#080B55]/90 via-[#080B55]/30 to-transparent" />
               <div className="absolute bottom-5 left-6 right-6 text-white">
                 <p className="text-xs font-medium text-[#FFC928]">
-                  {job.categoryName} · {job.jobType}
+                  {categoryLabel} · {jobTypeLabel}
                   {job.isUrgent ? ` · ${t('jobDetail.urgentTag')}` : ''}
                   {job.isBulk ? ` · ${t('jobDetail.bulkTag')}` : ''}
                 </p>
-                <h1 className="font-display text-2xl sm:text-3xl font-bold mt-1">{job.title}</h1>
-                <p className="text-sm text-white/85 mt-1">{job.employerName}</p>
+                <h1 className="font-display text-2xl sm:text-3xl font-bold mt-1">{jobTitle}</h1>
+                <p className="text-sm text-white/85 mt-1">{employerLabel}</p>
               </div>
             </div>
 
@@ -169,7 +207,7 @@ export function JobDetailPage() {
                   <p className="font-display text-xl font-bold text-[#080B55] tabular-nums">
                     {formatINR(job.dailyWage)}
                   </p>
-                  <p className="text-[11px] text-[#6B7280]">{job.paymentFrequency}</p>
+                  <p className="text-[11px] text-[#6B7280]">{payFreqLabel}</p>
                 </div>
                 <div>
                   <p className="text-xs text-[#6B7280]">{t('jobDetail.vacancies')}</p>
@@ -183,25 +221,25 @@ export function JobDetailPage() {
                 <div>
                   <p className="text-xs text-[#6B7280]">{t('jobDetail.experience')}</p>
                   <p className="font-display text-base font-bold text-[#0F172A] mt-1">
-                    {job.experienceRequired}
+                    {tr?.experienceRequired || job.experienceRequired}
                   </p>
                 </div>
                 <div>
                   <p className="text-xs text-[#6B7280]">{t('jobDetail.deadline')}</p>
                   <p className="font-display text-base font-bold text-[#0F172A] mt-1">
-                    {formatDate(job.applicationDeadline)}
+                    {formatDateLocale(job.applicationDeadline, lang)}
                   </p>
                 </div>
               </div>
 
-              {/* Dedicated Voice Assistant to explain this job's real database details */}
-              <JobVoiceExplainer job={job} />
+              {/* Dedicated Voice Assistant to explain this job's real translated database details */}
+              <JobVoiceExplainer job={job} translatedJob={tr} />
 
               <div>
                 <h2 className="font-display text-base font-bold text-[#080B55]">
                   {t('jobDetail.description')}
                 </h2>
-                <p className="mt-2 text-sm text-[#374151] leading-relaxed">{job.description}</p>
+                <p className="mt-2 text-sm text-[#374151] leading-relaxed">{descriptionText}</p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm text-[#374151]">
@@ -210,7 +248,7 @@ export function JobDetailPage() {
                   <div>
                     <p className="font-semibold text-[#0F172A]">{t('jobDetail.duration')}</p>
                     <p className="text-xs text-[#6B7280]">
-                      {formatDate(job.startDate)} – {formatDate(job.endDate)}
+                      {formatDateLocale(job.startDate, lang)} – {formatDateLocale(job.endDate, lang)}
                     </p>
                   </div>
                 </div>
@@ -218,7 +256,7 @@ export function JobDetailPage() {
                   <Clock className="w-4 h-4 text-[#17165F] mt-0.5 shrink-0" />
                   <div>
                     <p className="font-semibold text-[#0F172A]">{t('jobDetail.workingHours')}</p>
-                    <p className="text-xs text-[#6B7280]">{job.workingHours}</p>
+                    <p className="text-xs text-[#6B7280]">{tr?.workingHours || job.workingHours}</p>
                   </div>
                 </div>
                 <div className="flex items-start gap-2.5">
@@ -245,15 +283,15 @@ export function JobDetailPage() {
                 <h2 className="font-display text-base font-bold text-[#080B55]">
                   {t('jobDetail.requiredSkills')}
                 </h2>
-                <p className="mt-2 text-sm text-[#374151]">{job.requiredSkills.join(' · ')}</p>
+                <p className="mt-2 text-sm text-[#374151]">{skillsList.join(' · ')}</p>
               </div>
 
-              {job.instructions && (
+              {instructionsText && (
                 <div className="rounded-lg bg-[#F5F6FA] border border-[#E5E7EB] p-4">
                   <h2 className="font-display text-sm font-bold text-[#080B55]">
                     {t('jobDetail.additionalInstructions')}
                   </h2>
-                  <p className="mt-1 text-xs text-[#4B5563] leading-relaxed">{job.instructions}</p>
+                  <p className="mt-1 text-xs text-[#4B5563] leading-relaxed">{instructionsText}</p>
                 </div>
               )}
 
@@ -265,9 +303,9 @@ export function JobDetailPage() {
                   <div className="flex items-start gap-3">
                     <MapPin className="w-5 h-5 text-[#080B55] mt-0.5 shrink-0" />
                     <div>
-                      <p className="text-sm font-semibold text-[#080B55]">{job.locationLabel}</p>
+                      <p className="text-sm font-semibold text-[#080B55]">{locationText}</p>
                       <p className="text-xs text-[#4B5563] mt-0.5">
-                        {job.city}, {job.state} · {t('jobDetail.approxDistance', { km: job.distanceKm })}
+                        {cityText}, {tr?.state || job.state} · {t('jobDetail.approxDistance', { km: job.distanceKm })}
                         {job.gpsCoords ? ` · GPS: ${job.gpsCoords}` : ''}
                       </p>
                     </div>
@@ -329,21 +367,29 @@ export function JobDetailPage() {
                 </div>
                 <div className="min-w-0">
                   <p className="font-display text-sm font-bold text-[#0F172A] truncate">
-                    {employerInfo.businessName}
+                    <DynText text={employerInfo.businessName} mode="name" />
                   </p>
-                  <p className="text-xs text-[#6B7280]">{employerInfo.businessCategory}</p>
+                  <p className="text-xs text-[#6B7280]">
+                    <DynText text={employerInfo.businessCategory} mode="text" />
+                  </p>
                 </div>
               </div>
               <p className="text-xs text-[#4B5563] leading-relaxed">
-                {employerInfo.description || t('jobDetail.defaultEmployerDesc')}
+                {employerInfo.description ? (
+                  <DynText text={employerInfo.description} mode="mixed" />
+                ) : (
+                  t('jobDetail.defaultEmployerDesc')
+                )}
               </p>
-              <div className="pt-2 border-t border-[#E5E7EB] flex items-center justify-between text-xs">
+              <div className="pt-2 border-t border-[#E5E7EB] flex items-center justify-between text-xs gap-2">
                 <span className="inline-flex items-center gap-1 text-[#16A34A] font-medium">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  {t('jobDetail.verification')}: {employerInfo.verificationStatus}
+                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                  {t('jobDetail.verification')}:{' '}
+                  <DynText text={employerInfo.verificationStatus} mode="text" />
                 </span>
-                <span className="inline-flex items-center gap-1 text-[#6B7280]">
-                  <Users className="w-3.5 h-3.5" /> {employerInfo.city}
+                <span className="inline-flex items-center gap-1 text-[#6B7280] shrink-0">
+                  <Users className="w-3.5 h-3.5" />{' '}
+                  <DynText text={employerInfo.city} mode="name" />
                 </span>
               </div>
             </div>

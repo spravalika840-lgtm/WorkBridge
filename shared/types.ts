@@ -12,7 +12,7 @@ export type AdminRoleSlug =
   | 'verification_manager'
   | 'support_manager';
 
-export type LanguageCode = 'en' | 'kn' | 'hi' | 'te';
+export type LanguageCode = 'en' | 'kn' | 'hi' | 'te' | 'ta' | 'ml';
 
 export type ModuleKey =
   | 'dashboard'
@@ -46,12 +46,22 @@ export type AccountStatus =
   | 'inactive'
   | 'suspended'
   | 'blocked'
-  | 'pending_verification';
-export type VerificationStatus = 'pending' | 'approved' | 'rejected';
+  | 'pending_verification'
+  | 'rejected';
+export type VerificationStatus = 'pending' | 'approved' | 'rejected' | 'revoked';
 export type AvailabilityStatus = 'available' | 'busy' | 'unavailable';
 export type PaymentFrequency = 'Daily' | 'Weekly' | 'Bi-weekly' | 'Upon Completion';
 export type JobType = 'Daily Wage' | 'Contract' | 'Shift-Based' | 'Bulk Project';
-export type JobStatus = 'draft' | 'active' | 'paused' | 'closed' | 'removed';
+export type JobStatus =
+  | 'draft'
+  | 'pending_verification'
+  | 'under_review'
+  | 'changes_required'
+  | 'rejected'
+  | 'active'
+  | 'paused'
+  | 'closed'
+  | 'removed';
 
 export type ApplicationStatus =
   | 'Applied'
@@ -64,10 +74,23 @@ export type ApplicationStatus =
 
 export type ComplaintStatus =
   | 'Open'
+  | 'New'
+  | 'Pending'
   | 'Assigned'
   | 'In Progress'
+  | 'Awaiting User'
   | 'Resolved'
   | 'Closed';
+
+export type ComplaintCategory =
+  | 'Job Issue'
+  | 'Wage / Payment'
+  | 'Attendance'
+  | 'Verification'
+  | 'Account Access'
+  | 'Safety / Conduct'
+  | 'Technical'
+  | 'General';
 
 export interface RoleDefinition {
   id: string;
@@ -213,6 +236,14 @@ export interface JobPosting {
   applicantsCount?: number;
   confirmedCount?: number;
   isDemoData?: boolean;
+  contactInfo?: string;
+  documents?: DocumentItem[];
+  verificationNotes?: string;
+  rejectionReason?: string;
+  verifiedByUserId?: string;
+  verifiedByName?: string;
+  verifiedAt?: string;
+  submittedForVerificationAt?: string;
 }
 
 export interface JobApplication {
@@ -350,12 +381,56 @@ export interface NotificationTemplate {
   bodyTemplate: string;
 }
 
+export interface SupportAttachment {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  dataUrl?: string;
+  uploadedAt: string;
+}
+
+export interface SupportMessage {
+  id: string;
+  complaintId: string;
+  senderId: string;
+  senderName: string;
+  senderRole: RoleSlug;
+  body: string;
+  isInternal: boolean;
+  isInfoRequest?: boolean;
+  attachments?: SupportAttachment[];
+  createdAt: string;
+}
+
+export type EscalationSeverity = 'High' | 'Critical';
+export type EscalationState =
+  | 'none'
+  | 'pending_super_admin'
+  | 'under_investigation'
+  | 'resolved_by_super_admin';
+
+export interface EscalationAuditEntry {
+  id: string;
+  action: 'escalated' | 'reply' | 'status_changed' | 'resolved' | 'closed' | 'investigation_started';
+  actorUserId: string;
+  actorName: string;
+  actorRole: RoleSlug;
+  severity?: EscalationSeverity;
+  reason?: string;
+  note?: string;
+  previousStatus?: string;
+  nextStatus?: string;
+  createdAt: string;
+}
+
 export interface ComplaintItem {
   id: string;
   ticketNo: string;
   submittedByUserId: string;
   submittedByName: string;
   submittedByRole: 'worker' | 'employer';
+  category?: ComplaintCategory;
   relatedJobId?: string;
   relatedJobTitle?: string;
   subject: string;
@@ -365,17 +440,33 @@ export interface ComplaintItem {
   assignedToUserId?: string;
   assignedToName?: string;
   resolutionNote?: string;
+  escalated?: boolean;
+  escalationNote?: string;
+  escalationSeverity?: EscalationSeverity;
+  escalationStatus?: EscalationState;
+  escalatedByUserId?: string;
+  escalatedByName?: string;
+  escalatedAt?: string;
+  handledByUserId?: string;
+  handledByName?: string;
+  handledByRole?: RoleSlug;
+  escalationHistory?: EscalationAuditEntry[];
+  attachments?: SupportAttachment[];
+  messages?: SupportMessage[];
+  firstResponseAt?: string;
+  resolvedAt?: string;
+  closedAt?: string;
   createdAt: string;
   updatedAt: string;
 }
 
 export interface VerificationHistoryItem {
   id: string;
-  subjectType: 'worker' | 'employer';
+  subjectType: 'worker' | 'employer' | 'job';
   subjectId: string;
   subjectName: string;
   reviewedByName: string;
-  decision: 'approved' | 'rejected';
+  decision: 'approved' | 'rejected' | 'changes_required' | 'under_review' | 'revoked' | 'restored';
   checklist: string[];
   reason: string;
   decidedAt: string;
@@ -385,10 +476,13 @@ export interface AuditLogItem {
   id: string;
   actorUserId?: string;
   actorName: string;
+  actorRole?: RoleSlug;
   action: string;
   entityType: string;
+  module?: string;
   entityId?: string;
   details: string;
+  status?: 'success' | 'denied' | 'failed';
   createdAt: string;
 }
 
@@ -417,3 +511,32 @@ export interface ContactMessage {
   message: string;
   createdAt: string;
 }
+
+export interface TranslatedJobFields {
+  title: string;
+  description: string;
+  categoryName: string;
+  employerName: string;
+  locationLabel: string;
+  city: string;
+  state?: string;
+  requiredSkills: string[];
+  jobType: string;
+  paymentFrequency: string;
+  experienceRequired?: string;
+  workingHours?: string;
+  instructions?: string;
+}
+
+export interface DemoAccountInfo {
+  id: string;
+  fullName: string;
+  email: string;
+  role: RoleSlug;
+  roleLabel: string;
+  loginPath: string;
+  dashboardPath: string;
+  demoPassword?: string;
+  summary: string;
+}
+

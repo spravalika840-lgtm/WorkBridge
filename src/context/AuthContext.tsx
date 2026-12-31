@@ -5,7 +5,11 @@ import { apiFetch, setAuthToken } from '../lib/api.ts';
 interface AuthContextValue {
   user: PublicUser | null;
   token: string | null;
-  login: (email: string, password: string, portal?: 'public' | 'admin') => Promise<PublicUser>;
+  login: (
+    email: string,
+    password: string,
+    portal?: 'public' | 'admin' | 'support' | 'verification',
+  ) => Promise<PublicUser>;
   register: (payload: Record<string, unknown>) => Promise<PublicUser>;
   bootstrapAdmin: (payload: {
     fullName: string;
@@ -14,6 +18,10 @@ interface AuthContextValue {
     password: string;
   }) => Promise<PublicUser>;
   demoLogin: (role: 'worker' | 'employer') => Promise<PublicUser>;
+  demoAccountLogin: (
+    email: string,
+    portal?: 'public' | 'admin' | 'support' | 'verification',
+  ) => Promise<PublicUser>;
   switchRole: (role: RoleSlug) => Promise<PublicUser>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
@@ -33,7 +41,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const login = useCallback(
-    async (email: string, password: string, portal: 'public' | 'admin' = 'public') => {
+    async (
+      email: string,
+      password: string,
+      portal: 'public' | 'admin' | 'support' | 'verification' = 'public',
+    ) => {
       const res = await apiFetch<{ token: string; user: PublicUser }>('/api/auth/login', {
         method: 'POST',
         body: JSON.stringify({ email, password, portal }),
@@ -86,6 +98,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [applySession],
   );
 
+  const demoAccountLogin = useCallback(
+    async (
+      email: string,
+      portal: 'public' | 'admin' | 'support' | 'verification' = 'public',
+    ) => {
+      const res = await apiFetch<{ token: string; user: PublicUser }>(
+        '/api/auth/demo-login',
+        {
+          method: 'POST',
+          body: JSON.stringify({ email, portal }),
+        },
+      );
+      applySession(res.token, res.user);
+      return res.user;
+    },
+    [applySession],
+  );
+
   const switchRole = useCallback(
     async (role: RoleSlug) => {
       const res = await apiFetch<{ token: string; user: PublicUser }>('/api/auth/switch-role', {
@@ -130,6 +160,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         register,
         bootstrapAdmin,
         demoLogin,
+        demoAccountLogin,
         switchRole,
         logout,
         refreshUser,

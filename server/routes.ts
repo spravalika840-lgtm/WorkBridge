@@ -6,6 +6,7 @@ import {
   ALL_ACTIONS,
   ALL_MODULES,
   bumpTokenVersion,
+  canSuperAdminHandleComplaint,
   computeWorkerProfileCompletion,
   enrichJob,
   ensureEmployerProfile,
@@ -19,6 +20,7 @@ import {
   makeId,
   recalculateWorkerWage,
   recordLoginActivity,
+  sanitizeComplaintForUser,
   saveStore,
   signSessionToken,
   syncBulkCounts,
@@ -30,10 +32,139 @@ import {
 import type {
   ActionKey,
   ApplicationStatus,
+  ComplaintCategory,
   ComplaintStatus,
+  EscalationSeverity,
+  LanguageCode,
   ModuleKey,
+  PermissionMap,
   RoleSlug,
+  SupportAttachment,
+  SupportMessage,
 } from '../shared/types.ts';
+import { getDemoAccountInfos, isDemoModeEnabled } from './seedDemo.ts';
+import { translateJobsForLang, translateTextsForLang } from './translator.ts';
+import { runVoiceAssistantChat, synthesizeSpeechWav } from './voiceService.ts';
+
+const ALLOWED_ATTACHMENT_TYPES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'application/pdf',
+  'text/plain',
+]);
+const MAX_ATTACHMENT_BYTES = 2 * 1024 * 1024; // 2 MB
+
+const attachmentSchema = z.object({
+  fileName: z.string().trim().min(1).max(160),
+  mimeType: z.string().trim().max(100),
+  sizeBytes: z.number().int().min(1).max(MAX_ATTACHMENT_BYTES),
+  dataUrl: z.string().max(3_200_000).optional(),
+});
+
+function sanitizeAttachments(raw?: Array<z.infer<typeof attachmentSchema>>): {
+  valid: SupportAttachment[];
+  error?: string;
+} {
+  if (!raw || raw.length === 0) return { valid: [] };
+  if (raw.length > 3) return { valid: [], error: 'Maximum 3 attachments allowed per message.' };
+  const out: SupportAttachment[] = [];
+  for (const att of raw) {
+    if (!ALLOWED_ATTACHMENT_TYPES.has(att.mimeType)) {
+      return { valid: [], error: `Unsupported file type: ${att.mimeType}. Allowed: PNG, JPG, WEBP, PDF, TXT.` };
+    }
+    if (att.dataUrl && !att.dataUrl.startsWith(`data:${att.mimeType};base64,`)) {
+      return { valid: [], error: 'Invalid attachment encoding.' };
+    }
+    out.push({
+      id: makeId('attf'),
+      fileName: att.fileName.replace(/[^\w.\-() ]+/g, '_'),
+      mimeType: att.mimeType,
+      sizeBytes: att.sizeBytes,
+      dataUrl: att.dataUrl,
+      uploadedAt: new Date().toISOString(),
+    });
+  }
+  return { valid: out };
+}
+
+function maybeActivateJobSideEffects(
+  store: ReturnType<typeof getStore>,
+  job: ReturnType<typeof getStore>['jobs'][number],
+) {
+  if (job.isUrgent && !store.urgentRequests.some((u) => u.jobId === job.id)) {
+    const matchedWorkers = store.workerProfiles.filter(
+      (w) => w.primaryCategoryId === job.categoryId || w.city.toLowerCase() === job.city.toLowerCase(),
+    );
+    store.urgentRequests.unshift({
+      id: makeId('urg'),
+      jobId: job.id,
+      employerUserId: job.employerUserId,
+      jobTitle: job.title,
+      employerName: job.employerName,
+      city: job.city,
+      dailyWage: job.dailyWage,
+      workersRequired: job.vacancies,
+      workersNotified: Math.max(matchedWorkers.length, 4),
+      applicationsReceived: 0,
+      workersConfirmed: 0,
+      joiningDate: job.startDate,
+      workingHours: job.workingHours,
+      urgencyLevel: job.urgencyLevel || 'High',
+      requiredSkills: job.requiredSkills,
+      status: 'open',
+      createdAt: new Date().toISOString(),
+    });
+    for (const w of matchedWorkers) {
+      store.notifications.unshift({
+        id: makeId('not'),
+        userId: w.userId,
+        title: `Urgent Opening: ${job.title}`,
+        message: `${job.employerName} needs ${job.vacancies} workers in ${job.city} at ₹${job.dailyWage}/day.`,
+        category: 'Urgent Job Alert',
+        channel: 'in_app',
+        isRead: false,
+        createdAt: new Date().toISOString(),
+      });
+    }
+  }
+  if (job.isBulk && !store.bulkRequests.some((b) => b.jobId === job.id)) {
+    store.bulkRequests.unshift({
+      id: makeId('blk'),
+      jobId: job.id,
+      employerUserId: job.employerUserId,
+      jobTitle: job.title,
+      employerName: job.employerName,
+      city: job.city,
+      dailyWage: job.dailyWage,
+      workersRequired: job.vacancies,
+      workersNotified: Math.min(job.vacancies + 10, store.workerProfiles.length * 4),
+      applicationsReceived: 0,
+      workersSelected: 0,
+      workersConfirmed: 0,
+      remainingVacancies: job.vacancies,
+      status: 'open',
+      createdAt: new Date().toISOString(),
+    });
+  }
+}
+
+function optionalUserFromHeader(req: Request): { user: StoredUser; activeRole: RoleSlug } | null {
+  const header = req.headers.authorization;
+  if (!header || !header.startsWith('Bearer ')) return null;
+  const payload = verifySessionToken(header.slice('Bearer '.length).trim());
+  if (!payload) return null;
+  const store = getStore();
+  const user = store.users.find((u) => u.id === payload.sub);
+  if (!user || user.accountStatus !== 'active') return null;
+  const currentVersion = typeof user.tokenVersion === 'number' ? user.tokenVersion : 1;
+  if (payload.tv !== currentVersion) return null;
+  const allowedRoles = getAvailableRoles(user);
+  return {
+    user,
+    activeRole: allowedRoles.includes(payload.activeRole) ? payload.activeRole : user.role,
+  };
+}
 
 interface AuthedRequest extends Request {
   user?: StoredUser;
@@ -294,7 +425,7 @@ export function createApiRouter(): express.Router {
     const schema = z.object({
       email: z.string().trim().email().max(191),
       password: z.string().min(1).max(128),
-      portal: z.enum(['public', 'admin']).optional(),
+      portal: z.enum(['public', 'admin', 'support', 'verification']).optional(),
     });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) {
@@ -348,6 +479,14 @@ export function createApiRouter(): express.Router {
       return;
     }
 
+    if (user.accountStatus === 'pending_verification') {
+      res.status(403).json({ error: 'Account is pending Super Admin approval.' });
+      return;
+    }
+    if (user.accountStatus === 'rejected') {
+      res.status(403).json({ error: 'Account request was rejected. Contact Super Admin.' });
+      return;
+    }
     if (user.accountStatus !== 'active') {
       res.status(403).json({ error: 'Account is suspended, deactivated, or blocked. Contact administrator.' });
       return;
@@ -357,14 +496,33 @@ export function createApiRouter(): express.Router {
       res.status(403).json({ error: 'Use the standard Worker/Employer login for this account.' });
       return;
     }
+    if (parsed.data.portal === 'support' && user.role !== 'support_manager') {
+      res.status(403).json({
+        error: 'Access denied. Only authorized Support Manager accounts can sign in here.',
+      });
+      return;
+    }
+    if (parsed.data.portal === 'verification' && user.role !== 'verification_manager') {
+      res.status(403).json({
+        error: 'Access denied. Only authorized Verification Manager accounts can sign in here.',
+      });
+      return;
+    }
 
+    const portalLabel = parsed.data.portal || 'public';
     recordLoginActivity(
       user,
-      parsed.data.portal === 'admin' ? 'admin' : 'public',
-      parsed.data.portal === 'admin' ? 'Admin console sign in' : 'Portal sign in',
+      portalLabel,
+      portalLabel === 'support'
+        ? 'Support Manager portal sign in'
+        : portalLabel === 'verification'
+          ? 'Verification Manager portal sign in'
+          : portalLabel === 'admin'
+            ? 'Admin console sign in'
+            : 'Portal sign in',
     );
     if (isAdminRole(user.role)) {
-      addAuditLog(user, 'ADMIN_LOGIN', 'user', `${user.role} signed in.`, user.id);
+      addAuditLog(user, 'ADMIN_LOGIN', 'user', `${user.role} signed in via ${portalLabel} portal.`, user.id);
     }
     saveStore();
 
@@ -397,6 +555,225 @@ export function createApiRouter(): express.Router {
     res.json({ token, user: toPublicUser(user, user.role), demoNotice: true });
   });
 
+  // Environment-gated Quick Test Accounts list (actual seeded DB records only; never exposed in locked production)
+  router.get('/auth/demo-accounts', (_req, res) => {
+    if (!isDemoModeEnabled()) {
+      res.status(403).json({ error: 'Demo accounts are disabled in this environment.' });
+      return;
+    }
+    const store = getStore();
+    res.json({
+      enabled: true,
+      accounts: getDemoAccountInfos(store),
+    });
+  });
+
+  // Authenticate any seeded demo account through the real server-side session pipeline
+  router.post('/auth/demo-login', (req, res) => {
+    if (!isDemoModeEnabled()) {
+      res.status(403).json({ error: 'Demo login is disabled in this environment.' });
+      return;
+    }
+    const schema = z.object({
+      email: z.string().trim().email(),
+      portal: z.enum(['public', 'admin', 'support', 'verification']).optional(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Valid demo account email required.' });
+      return;
+    }
+    const store = getStore();
+    const user = store.users.find(
+      (u) => u.email.toLowerCase() === parsed.data.email.toLowerCase() && u.isDemo === true,
+    );
+    if (!user) {
+      res.status(404).json({ error: 'Seeded demo account not found in database.' });
+      return;
+    }
+    if (user.accountStatus !== 'active') {
+      res.status(403).json({ error: 'This demo account is currently inactive.' });
+      return;
+    }
+    const portal = parsed.data.portal || 'public';
+    if (portal === 'support' && user.role !== 'support_manager') {
+      res.status(403).json({ error: 'Only Support Manager accounts can access this portal.' });
+      return;
+    }
+    if (portal === 'verification' && user.role !== 'verification_manager') {
+      res.status(403).json({ error: 'Only Verification Manager accounts can access this portal.' });
+      return;
+    }
+    if (portal === 'admin' && !isAdminRole(user.role)) {
+      res.status(403).json({ error: 'Administrator privileges required.' });
+      return;
+    }
+    recordLoginActivity(user, portal, 'Authenticated via seeded demo account');
+    if (isAdminRole(user.role)) {
+      addAuditLog(user, 'DEMO_ACCOUNT_LOGIN', 'user', `${user.role} signed in using seeded demo account.`, user.id);
+    }
+    saveStore();
+    const token = signSessionToken(user.id, user.role, user.role, user.tokenVersion ?? 1);
+    res.json({ token, user: toPublicUser(user, user.role), demoNotice: true });
+  });
+
+  // Dynamic multilingual translation & transliteration for Job Cards (preserves original DB values)
+  router.post('/jobs/translate', async (req, res) => {
+    const schema = z.object({
+      targetLang: z.enum(['en', 'kn', 'hi', 'te', 'ta', 'ml']),
+      jobIds: z.array(z.string().min(1)).max(40).optional(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid translation request.' });
+      return;
+    }
+    const store = getStore();
+    const { targetLang, jobIds } = parsed.data;
+    const jobsToTranslate = jobIds?.length
+      ? store.jobs.filter((j) => jobIds.includes(j.id) && j.status === 'active')
+      : store.jobs.filter((j) => j.status === 'active');
+
+    if (jobsToTranslate.length === 0) {
+      res.json({ targetLang, translations: {}, cachedCount: 0, translatedCount: 0 });
+      return;
+    }
+
+    try {
+      const result = await translateJobsForLang(store, jobsToTranslate, targetLang as LanguageCode);
+      res.json({ targetLang, ...result });
+    } catch (err) {
+      console.error('Job translation failed:', err);
+      res.status(502).json({
+        error:
+          err instanceof Error
+            ? `Job translation failed: ${err.message}`
+            : 'Unable to translate job postings right now.',
+      });
+    }
+  });
+
+  // Generic dynamic translation & proper-name transliteration for all DB-driven UI text
+  router.post('/translate/texts', async (req, res) => {
+    const schema = z.object({
+      targetLang: z.enum(['en', 'kn', 'hi', 'te', 'ta', 'ml']),
+      items: z
+        .array(
+          z.object({
+            key: z.string().min(1).max(200),
+            text: z.string().max(4000),
+            mode: z.enum(['name', 'text', 'mixed']).optional(),
+          }),
+        )
+        .max(80),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid text translation request.' });
+      return;
+    }
+    const store = getStore();
+    try {
+      const result = await translateTextsForLang(
+        store,
+        parsed.data.items,
+        parsed.data.targetLang as LanguageCode,
+      );
+      res.json({ targetLang: parsed.data.targetLang, ...result });
+    } catch (err) {
+      console.error('Dynamic text translation failed:', err);
+      res.status(502).json({
+        error:
+          err instanceof Error
+            ? `Translation service error: ${err.message}`
+            : 'Unable to translate content right now.',
+      });
+    }
+  });
+
+  // Server-side multilingual Text-to-Speech (gemini-3.8-flash-lite-tts returning audio/wav)
+  router.post('/voice/tts', async (req, res) => {
+    const schema = z.object({
+      text: z.string().min(1).max(3500),
+      targetLang: z.enum(['en', 'kn', 'hi', 'te', 'ta', 'ml']),
+      voice: z.enum(['Kore', 'Puck', 'Charon', 'Fenrir', 'Zephyr']).optional(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid speech synthesis request.' });
+      return;
+    }
+    try {
+      const audio = await synthesizeSpeechWav({
+        text: parsed.data.text,
+        targetLang: parsed.data.targetLang as LanguageCode,
+        voice: parsed.data.voice,
+      });
+      res.json(audio);
+    } catch (err) {
+      console.error('TTS synthesis failed:', err);
+      res.status(502).json({
+        error:
+          err instanceof Error
+            ? `Voice synthesis failed: ${err.message}`
+            : 'Unable to generate speech audio right now.',
+      });
+    }
+  });
+
+  // Multilingual conversational Voice Assistant grounded in real WorkBridge DB records
+  router.post('/voice/chat', async (req, res) => {
+    const schema = z.object({
+      message: z.string().min(1).max(1200),
+      targetLang: z.enum(['en', 'kn', 'hi', 'te', 'ta', 'ml']),
+      history: z
+        .array(
+          z.object({
+            role: z.enum(['user', 'assistant']),
+            text: z.string().max(1500),
+          }),
+        )
+        .max(12)
+        .optional(),
+      jobId: z.string().max(120).optional(),
+      pathname: z.string().max(240).optional(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid voice assistant request.' });
+      return;
+    }
+    const store = getStore();
+    const authCtx = optionalUserFromHeader(req);
+    try {
+      const result = await runVoiceAssistantChat({
+        store,
+        message: parsed.data.message,
+        targetLang: parsed.data.targetLang as LanguageCode,
+        history: parsed.data.history || [],
+        user: authCtx
+          ? {
+              id: authCtx.user.id,
+              role: authCtx.user.role,
+              activeRole: authCtx.activeRole,
+              fullName: authCtx.user.fullName,
+            }
+          : null,
+        jobId: parsed.data.jobId,
+        pathname: parsed.data.pathname,
+      });
+      res.json(result);
+    } catch (err) {
+      console.error('Voice assistant chat failed:', err);
+      res.status(502).json({
+        error:
+          err instanceof Error
+            ? `Voice assistant error: ${err.message}`
+            : 'Unable to process your question right now.',
+      });
+    }
+  });
+
   router.post('/auth/verify-otp', (_req, res) => {
     // Transparent demo OTP simulation — never claims live SMS provider delivery
     res.json({
@@ -423,7 +800,7 @@ export function createApiRouter(): express.Router {
 
   router.put('/auth/preferences', requireAuth, (req: AuthedRequest, res) => {
     const schema = z.object({
-      preferredLanguage: z.enum(['en', 'kn', 'hi', 'te']),
+      preferredLanguage: z.enum(['en', 'kn', 'hi', 'te', 'ta', 'ml']),
     });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) {
@@ -548,11 +925,8 @@ export function createApiRouter(): express.Router {
     const experience = String(req.query.experience || '').trim().toLowerCase();
     const urgentOnly = req.query.urgent === 'true';
     const bulkOnly = req.query.bulk === 'true';
-    const statusFilter = String(req.query.status || 'active');
-
-    let jobs = store.jobs.filter((j) =>
-      statusFilter === 'all' ? j.status !== 'removed' : j.status === statusFilter,
-    );
+    // Public job discovery strictly exposes approved/published ('active') jobs only.
+    let jobs = store.jobs.filter((j) => j.status === 'active');
 
     if (q) {
       jobs = jobs.filter(
@@ -588,9 +962,36 @@ export function createApiRouter(): express.Router {
 
   router.get('/jobs/:id', (req, res) => {
     const store = getStore();
-    const job = store.jobs.find((j) => j.id === req.params.id && j.status !== 'removed');
+    const job = store.jobs.find((j) => j.id === req.params.id && j.status === 'active');
     if (!job) {
-      res.status(404).json({ error: 'Job posting not found.' });
+      const candidate = store.jobs.find((j) => j.id === req.params.id && j.status !== 'removed');
+      const viewer = optionalUserFromHeader(req);
+      const canInspectUnpublished =
+        candidate &&
+        viewer &&
+        (candidate.employerUserId === viewer.user.id ||
+          viewer.user.role === 'super_admin' ||
+          viewer.user.role === 'verification_manager' ||
+          viewer.user.role === 'admin' ||
+          viewer.user.role === 'support_manager');
+      if (!canInspectUnpublished) {
+        res.status(404).json({ error: 'Job posting not found.' });
+        return;
+      }
+      const emp = store.employerProfiles.find((e) => e.userId === candidate.employerUserId);
+      res.json({
+        job: enrichJob(candidate),
+        employer: emp
+          ? {
+              businessName: emp.businessName,
+              businessCategory: emp.businessCategory,
+              city: emp.city,
+              state: emp.state,
+              description: emp.description,
+              verificationStatus: emp.verificationStatus,
+            }
+          : null,
+      });
       return;
     }
     const emp = store.employerProfiles.find((e) => e.userId === job.employerUserId);
@@ -765,6 +1166,7 @@ export function createApiRouter(): express.Router {
         notificationPreferences: parsed.data.notificationPreferences,
       }),
     });
+    addAuditLog(req.user!, 'WORKER_PROFILE_UPDATED', 'worker', `${req.user!.fullName} updated worker profile.`, req.user!.id);
     saveStore();
     res.json({ profile, completion: computeWorkerProfileCompletion(profile) });
   });
@@ -849,6 +1251,7 @@ export function createApiRouter(): express.Router {
       isRead: false,
       createdAt: new Date().toISOString(),
     });
+    addAuditLog(req.user!, 'JOB_APPLIED', 'application', `${req.user!.fullName} applied for "${job.title}".`, app.id);
     saveStore();
     res.status(201).json({ application: app });
   });
@@ -1060,44 +1463,131 @@ export function createApiRouter(): express.Router {
   router.get('/worker/complaints', requireAuth, requireRole('worker'), (req: AuthedRequest, res) => {
     const store = getStore();
     res.json({
-      complaints: store.complaints.filter((c) => c.submittedByUserId === req.user!.id),
+      complaints: store.complaints
+        .filter((c) => c.submittedByUserId === req.user!.id)
+        .map(sanitizeComplaintForUser),
     });
   });
 
   router.post('/worker/complaints', requireAuth, requireRole('worker'), (req: AuthedRequest, res) => {
     const schema = z.object({
       subject: z.string().trim().min(4).max(160),
-      description: z.string().trim().min(10).max(1500),
+      description: z.string().trim().min(10).max(2000),
+      category: z
+        .enum([
+          'Job Issue',
+          'Wage / Payment',
+          'Attendance',
+          'Verification',
+          'Account Access',
+          'Safety / Conduct',
+          'Technical',
+          'General',
+        ])
+        .optional(),
       relatedJobId: z.string().trim().optional(),
       priority: z.enum(['Low', 'Medium', 'High']).optional(),
+      attachments: z.array(attachmentSchema).optional(),
     });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'Provide a clear subject and complaint description.' });
       return;
     }
+    const { valid: validAttachments, error: attErr } = sanitizeAttachments(parsed.data.attachments);
+    if (attErr) {
+      res.status(400).json({ error: attErr });
+      return;
+    }
     const store = getStore();
     const relJob = parsed.data.relatedJobId
       ? store.jobs.find((j) => j.id === parsed.data.relatedJobId)
       : undefined;
+    const now = new Date().toISOString();
+    const cmpId = makeId('cmp');
+    const initialMsg: SupportMessage = {
+      id: makeId('smsg'),
+      complaintId: cmpId,
+      senderId: req.user!.id,
+      senderName: req.user!.fullName,
+      senderRole: 'worker',
+      body: parsed.data.description,
+      isInternal: false,
+      attachments: validAttachments,
+      createdAt: now,
+    };
     const item = {
-      id: makeId('cmp'),
+      id: cmpId,
       ticketNo: `WB-TKT-${Math.floor(200 + Math.random() * 799)}`,
       submittedByUserId: req.user!.id,
       submittedByName: req.user!.fullName,
       submittedByRole: 'worker' as const,
+      category: (parsed.data.category || 'General') as ComplaintCategory,
       relatedJobId: relJob?.id,
       relatedJobTitle: relJob?.title,
       subject: parsed.data.subject,
       description: parsed.data.description,
-      status: 'Open' as ComplaintStatus,
+      status: 'New' as ComplaintStatus,
       priority: parsed.data.priority || 'Medium',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      attachments: validAttachments,
+      messages: [initialMsg],
+      escalated: false,
+      createdAt: now,
+      updatedAt: now,
     };
     store.complaints.unshift(item);
+    addAuditLog(req.user!, 'SUPPORT_TICKET_CREATED', 'complaint', `Worker opened ${item.ticketNo}: ${item.subject}`, item.id);
     saveStore();
-    res.status(201).json({ complaint: item });
+    res.status(201).json({ complaint: sanitizeComplaintForUser(item) });
+  });
+
+  router.post('/worker/complaints/:id/messages', requireAuth, requireRole('worker'), (req: AuthedRequest, res) => {
+    const schema = z.object({
+      body: z.string().trim().min(1).max(2000),
+      attachments: z.array(attachmentSchema).optional(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Enter a message before sending.' });
+      return;
+    }
+    const { valid: validAttachments, error: attErr } = sanitizeAttachments(parsed.data.attachments);
+    if (attErr) {
+      res.status(400).json({ error: attErr });
+      return;
+    }
+    const store = getStore();
+    const cmp = store.complaints.find(
+      (c) => c.id === req.params.id && c.submittedByUserId === req.user!.id,
+    );
+    if (!cmp) {
+      res.status(404).json({ error: 'Conversation not found.' });
+      return;
+    }
+    if (cmp.status === 'Closed') {
+      res.status(400).json({ error: 'This conversation is closed.' });
+      return;
+    }
+    const now = new Date().toISOString();
+    if (!Array.isArray(cmp.messages)) cmp.messages = [];
+    const msg: SupportMessage = {
+      id: makeId('smsg'),
+      complaintId: cmp.id,
+      senderId: req.user!.id,
+      senderName: req.user!.fullName,
+      senderRole: 'worker',
+      body: parsed.data.body,
+      isInternal: false,
+      attachments: validAttachments,
+      createdAt: now,
+    };
+    cmp.messages.push(msg);
+    if (cmp.status === 'Awaiting User' || cmp.status === 'Resolved') {
+      cmp.status = 'In Progress';
+    }
+    cmp.updatedAt = now;
+    saveStore();
+    res.status(201).json({ complaint: sanitizeComplaintForUser(cmp), message: msg });
   });
 
   // ---------------- EMPLOYER PORTAL ----------------
@@ -1198,6 +1688,7 @@ export function createApiRouter(): express.Router {
       ...(parsed.data.state !== undefined && { state: parsed.data.state }),
       ...(parsed.data.pinCode !== undefined && { pinCode: parsed.data.pinCode }),
     });
+    addAuditLog(req.user!, 'EMPLOYER_PROFILE_UPDATED', 'employer', `${profile.businessName} updated business profile.`, req.user!.id);
     saveStore();
     res.json({ profile });
   });
@@ -1268,6 +1759,7 @@ export function createApiRouter(): express.Router {
       isUrgent: z.boolean().optional(),
       isBulk: z.boolean().optional(),
       urgencyLevel: z.enum(['High', 'Critical']).optional(),
+      contactInfo: z.string().trim().max(180).optional(),
       status: z.enum(['draft', 'active']).optional(),
     });
     const parsed = schema.safeParse(req.body);
@@ -1285,6 +1777,14 @@ export function createApiRouter(): express.Router {
 
     const jobId = makeId('job');
     const isBulk = Boolean(parsed.data.isBulk || parsed.data.vacancies >= 10 || parsed.data.jobType === 'Bulk Project');
+    const requestedStatus = parsed.data.status || 'active';
+    const initialStatus =
+      requestedStatus === 'draft'
+        ? 'draft'
+        : store.settings.requireJobApproval
+          ? 'pending_verification'
+          : 'active';
+    const now = new Date().toISOString();
     const job = {
       id: jobId,
       employerUserId: req.user!.id,
@@ -1314,75 +1814,99 @@ export function createApiRouter(): express.Router {
       isUrgent: Boolean(parsed.data.isUrgent),
       isBulk,
       urgencyLevel: parsed.data.isUrgent ? parsed.data.urgencyLevel || 'High' : undefined,
-      status: parsed.data.status || 'active',
-      postedAt: new Date().toISOString(),
+      contactInfo: parsed.data.contactInfo || `${req.user!.fullName} · ${req.user!.mobile}`,
+      status: initialStatus as typeof store.jobs[number]['status'],
+      postedAt: now,
+      submittedForVerificationAt: initialStatus === 'pending_verification' ? now : undefined,
     };
     store.jobs.unshift(job);
 
-    if (job.isUrgent && job.status === 'active') {
-      const matchedWorkers = store.workerProfiles.filter(
-        (w) => w.primaryCategoryId === job.categoryId || w.city.toLowerCase() === job.city.toLowerCase(),
-      );
-      store.urgentRequests.unshift({
-        id: makeId('urg'),
-        jobId,
-        employerUserId: req.user!.id,
-        jobTitle: job.title,
-        employerName: emp.businessName,
-        city: job.city,
-        dailyWage: job.dailyWage,
-        workersRequired: job.vacancies,
-        workersNotified: Math.max(matchedWorkers.length, 4),
-        applicationsReceived: 0,
-        workersConfirmed: 0,
-        joiningDate: job.startDate,
-        workingHours: job.workingHours,
-        urgencyLevel: job.urgencyLevel || 'High',
-        requiredSkills: job.requiredSkills,
-        status: 'open',
-        createdAt: new Date().toISOString(),
-      });
-      for (const w of matchedWorkers) {
-        store.notifications.unshift({
-          id: makeId('not'),
-          userId: w.userId,
-          title: `Urgent Opening: ${job.title}`,
-          message: `${emp.businessName} needs ${job.vacancies} workers in ${job.city} at ₹${job.dailyWage}/day.`,
-          category: 'Urgent Job Alert',
-          channel: 'in_app',
-          isRead: false,
-          createdAt: new Date().toISOString(),
-        });
-      }
-    }
-
-    if (job.isBulk && job.status === 'active') {
-      store.bulkRequests.unshift({
-        id: makeId('blk'),
-        jobId,
-        employerUserId: req.user!.id,
-        jobTitle: job.title,
-        employerName: emp.businessName,
-        city: job.city,
-        dailyWage: job.dailyWage,
-        workersRequired: job.vacancies,
-        workersNotified: Math.min(job.vacancies + 10, store.workerProfiles.length * 4),
-        applicationsReceived: 0,
-        workersSelected: 0,
-        workersConfirmed: 0,
-        remainingVacancies: job.vacancies,
-        status: 'open',
-        createdAt: new Date().toISOString(),
+    if (job.status === 'active') {
+      maybeActivateJobSideEffects(store, job);
+    } else if (job.status === 'pending_verification') {
+      store.notifications.unshift({
+        id: makeId('not'),
+        userId: req.user!.id,
+        title: 'Job Submitted for Verification',
+        message: `"${job.title}" is pending Verification Manager review before becoming visible to workers.`,
+        category: 'Verification Update',
+        channel: 'in_app',
+        isRead: false,
+        createdAt: now,
       });
     }
 
-    addAuditLog(req.user!, 'JOB_CREATED', 'job', `Posted job: ${job.title}`, job.id);
+    addAuditLog(
+      req.user!,
+      'JOB_CREATED',
+      'job',
+      `Posted job: ${job.title} (status: ${job.status})`,
+      job.id,
+    );
     saveStore();
     res.status(201).json({ job: enrichJob(job) });
   });
 
+  // Employer edits & resubmits a job (draft, changes_required, rejected, or paused)
+  router.put('/employer/jobs/:id', requireAuth, requireRole('employer'), (req: AuthedRequest, res) => {
+    const schema = z.object({
+      title: z.string().trim().min(3).max(180).optional(),
+      categoryId: z.string().trim().min(1).optional(),
+      description: z.string().trim().min(10).max(2000).optional(),
+      vacancies: z.number().int().min(1).max(1000).optional(),
+      dailyWage: z.number().int().min(150).max(20000).optional(),
+      paymentFrequency: z.enum(['Daily', 'Weekly', 'Bi-weekly', 'Upon Completion']).optional(),
+      locationLabel: z.string().trim().min(3).max(200).optional(),
+      city: z.string().trim().min(2).max(100).optional(),
+      state: z.string().trim().min(2).max(100).optional(),
+      startDate: z.string().trim().min(4).optional(),
+      endDate: z.string().trim().min(4).optional(),
+      workingHours: z.string().trim().min(2).max(80).optional(),
+      requiredSkills: z.array(z.string().trim()).min(1).optional(),
+      experienceRequired: z.string().trim().min(1).max(64).optional(),
+      foodProvided: z.boolean().optional(),
+      accommodationProvided: z.boolean().optional(),
+      instructions: z.string().trim().max(1000).optional(),
+      applicationDeadline: z.string().trim().min(4).optional(),
+      contactInfo: z.string().trim().max(180).optional(),
+      resubmitForVerification: z.boolean().optional(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid job update fields.' });
+      return;
+    }
+    const store = getStore();
+    const job = store.jobs.find(
+      (j) => j.id === req.params.id && j.employerUserId === req.user!.id && j.status !== 'removed',
+    );
+    if (!job) {
+      res.status(404).json({ error: 'Job not found.' });
+      return;
+    }
+    if (parsed.data.categoryId) {
+      const cat = store.categories.find((c) => c.id === parsed.data.categoryId);
+      if (cat) {
+        job.categoryId = cat.id;
+        job.categoryName = cat.name;
+      }
+    }
+    const { resubmitForVerification, categoryId: _c, ...updates } = parsed.data;
+    Object.assign(job, updates);
+    if (resubmitForVerification) {
+      const now = new Date().toISOString();
+      job.status = store.settings.requireJobApproval ? 'pending_verification' : 'active';
+      job.submittedForVerificationAt = now;
+      job.rejectionReason = '';
+      if (job.status === 'active') maybeActivateJobSideEffects(store, job);
+      addAuditLog(req.user!, 'JOB_RESUBMITTED', 'job', `Resubmitted "${job.title}" for verification.`, job.id);
+    }
+    saveStore();
+    res.json({ job: enrichJob(job) });
+  });
+
   router.patch('/employer/jobs/:id/status', requireAuth, requireRole('employer'), (req: AuthedRequest, res) => {
-    const schema = z.object({ status: z.enum(['active', 'paused', 'closed', 'draft']) });
+    const schema = z.object({ status: z.enum(['active', 'paused', 'closed', 'draft', 'pending_verification']) });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'Invalid job status.' });
@@ -1396,7 +1920,19 @@ export function createApiRouter(): express.Router {
       res.status(404).json({ error: 'Job not found.' });
       return;
     }
-    job.status = parsed.data.status;
+    // Enforce verification gate: unverified/rejected/changes_required/draft jobs cannot skip directly to active
+    const unapprovedStatuses = new Set(['draft', 'pending_verification', 'under_review', 'changes_required', 'rejected']);
+    if (
+      parsed.data.status === 'active' &&
+      unapprovedStatuses.has(job.status) &&
+      store.settings.requireJobApproval
+    ) {
+      job.status = 'pending_verification';
+      job.submittedForVerificationAt = new Date().toISOString();
+      addAuditLog(req.user!, 'JOB_SUBMITTED_FOR_VERIFICATION', 'job', `"${job.title}" sent for verification.`, job.id);
+    } else {
+      job.status = parsed.data.status;
+    }
     saveStore();
     res.json({ job: enrichJob(job) });
   });
@@ -1471,6 +2007,7 @@ export function createApiRouter(): express.Router {
       isRead: false,
       createdAt: new Date().toISOString(),
     });
+    addAuditLog(req.user!, 'APPLICATION_STATUS_UPDATED', 'application', `${job.title}: application ${app.id} → ${parsed.data.status}.`, app.id);
     saveStore();
     res.json({ application: app });
   });
@@ -1767,38 +2304,131 @@ export function createApiRouter(): express.Router {
   router.get('/employer/complaints', requireAuth, requireRole('employer'), (req: AuthedRequest, res) => {
     const store = getStore();
     res.json({
-      complaints: store.complaints.filter((c) => c.submittedByUserId === req.user!.id),
+      complaints: store.complaints
+        .filter((c) => c.submittedByUserId === req.user!.id)
+        .map(sanitizeComplaintForUser),
     });
   });
 
   router.post('/employer/complaints', requireAuth, requireRole('employer'), (req: AuthedRequest, res) => {
     const schema = z.object({
       subject: z.string().trim().min(4).max(160),
-      description: z.string().trim().min(10).max(1500),
+      description: z.string().trim().min(10).max(2000),
+      category: z
+        .enum([
+          'Job Issue',
+          'Wage / Payment',
+          'Attendance',
+          'Verification',
+          'Account Access',
+          'Safety / Conduct',
+          'Technical',
+          'General',
+        ])
+        .optional(),
+      relatedJobId: z.string().trim().optional(),
       priority: z.enum(['Low', 'Medium', 'High']).optional(),
+      attachments: z.array(attachmentSchema).optional(),
     });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'Provide subject and details.' });
       return;
     }
+    const { valid: validAttachments, error: attErr } = sanitizeAttachments(parsed.data.attachments);
+    if (attErr) {
+      res.status(400).json({ error: attErr });
+      return;
+    }
     const store = getStore();
+    const relJob = parsed.data.relatedJobId
+      ? store.jobs.find((j) => j.id === parsed.data.relatedJobId && j.employerUserId === req.user!.id)
+      : undefined;
+    const now = new Date().toISOString();
+    const cmpId = makeId('cmp');
+    const initialMsg: SupportMessage = {
+      id: makeId('smsg'),
+      complaintId: cmpId,
+      senderId: req.user!.id,
+      senderName: req.user!.fullName,
+      senderRole: 'employer',
+      body: parsed.data.description,
+      isInternal: false,
+      attachments: validAttachments,
+      createdAt: now,
+    };
     const item = {
-      id: makeId('cmp'),
+      id: cmpId,
       ticketNo: `WB-TKT-${Math.floor(200 + Math.random() * 799)}`,
       submittedByUserId: req.user!.id,
       submittedByName: req.user!.fullName,
       submittedByRole: 'employer' as const,
+      category: (parsed.data.category || 'General') as ComplaintCategory,
+      relatedJobId: relJob?.id,
+      relatedJobTitle: relJob?.title,
       subject: parsed.data.subject,
       description: parsed.data.description,
-      status: 'Open' as ComplaintStatus,
+      status: 'New' as ComplaintStatus,
       priority: parsed.data.priority || 'Medium',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      attachments: validAttachments,
+      messages: [initialMsg],
+      escalated: false,
+      createdAt: now,
+      updatedAt: now,
     };
     store.complaints.unshift(item);
+    addAuditLog(req.user!, 'SUPPORT_TICKET_CREATED', 'complaint', `Employer opened ${item.ticketNo}: ${item.subject}`, item.id);
     saveStore();
-    res.status(201).json({ complaint: item });
+    res.status(201).json({ complaint: sanitizeComplaintForUser(item) });
+  });
+
+  router.post('/employer/complaints/:id/messages', requireAuth, requireRole('employer'), (req: AuthedRequest, res) => {
+    const schema = z.object({
+      body: z.string().trim().min(1).max(2000),
+      attachments: z.array(attachmentSchema).optional(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Enter a message before sending.' });
+      return;
+    }
+    const { valid: validAttachments, error: attErr } = sanitizeAttachments(parsed.data.attachments);
+    if (attErr) {
+      res.status(400).json({ error: attErr });
+      return;
+    }
+    const store = getStore();
+    const cmp = store.complaints.find(
+      (c) => c.id === req.params.id && c.submittedByUserId === req.user!.id,
+    );
+    if (!cmp) {
+      res.status(404).json({ error: 'Conversation not found.' });
+      return;
+    }
+    if (cmp.status === 'Closed') {
+      res.status(400).json({ error: 'This conversation is closed.' });
+      return;
+    }
+    const now = new Date().toISOString();
+    if (!Array.isArray(cmp.messages)) cmp.messages = [];
+    const msg: SupportMessage = {
+      id: makeId('smsg'),
+      complaintId: cmp.id,
+      senderId: req.user!.id,
+      senderName: req.user!.fullName,
+      senderRole: 'employer',
+      body: parsed.data.body,
+      isInternal: false,
+      attachments: validAttachments,
+      createdAt: now,
+    };
+    cmp.messages.push(msg);
+    if (cmp.status === 'Awaiting User' || cmp.status === 'Resolved') {
+      cmp.status = 'In Progress';
+    }
+    cmp.updatedAt = now;
+    saveStore();
+    res.status(201).json({ complaint: sanitizeComplaintForUser(cmp), message: msg });
   });
 
   router.get('/employer/notifications', requireAuth, requireRole('employer'), (req: AuthedRequest, res) => {
@@ -1839,8 +2469,8 @@ export function createApiRouter(): express.Router {
         totalApplications: store.applications.length,
         workersHired: store.applications.filter((a) => ['Selected', 'Completed'].includes(a.status)).length,
         pendingVerifications:
-          store.workerProfiles.filter((w) => w.verificationStatus === 'pending').length +
-          store.employerProfiles.filter((e) => e.verificationStatus === 'pending').length,
+          store.employerProfiles.filter((e) => e.verificationStatus === 'pending').length +
+          store.jobs.filter((j) => j.status === 'pending_verification' || j.status === 'under_review').length,
         urgentRecruitment: store.urgentRequests.length,
         bulkRecruitment: store.bulkRequests.length,
         openComplaints: store.complaints.filter((c) => ['Open', 'Assigned', 'In Progress'].includes(c.status)).length,
@@ -1925,53 +2555,31 @@ export function createApiRouter(): express.Router {
     res.json({ employers: list });
   });
 
-  router.patch('/admin/employers/:id', requireAuth, requirePermission('employers', 'edit'), (req: AuthedRequest, res) => {
-    const schema = z.object({
-      accountStatus: z.enum(['active', 'inactive', 'blocked']).optional(),
-      verificationStatus: z.enum(['pending', 'approved', 'rejected']).optional(),
-      reason: z.string().max(300).optional(),
-    });
-    const parsed = schema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ error: 'Invalid employer update.' });
-      return;
-    }
-    const store = getStore();
-    const user = store.users.find((u) => u.id === req.params.id && u.role === 'employer');
-    const ep = store.employerProfiles.find((p) => p.userId === req.params.id);
-    if (!user || !ep) {
-      res.status(404).json({ error: 'Employer not found.' });
-      return;
-    }
-    if (parsed.data.accountStatus) user.accountStatus = parsed.data.accountStatus;
-    if (parsed.data.verificationStatus) {
-      ep.verificationStatus = parsed.data.verificationStatus;
-      for (const j of store.jobs) {
-        if (j.employerUserId === user.id) {
-          j.employerVerified = parsed.data.verificationStatus === 'approved';
-        }
-      }
-      if (parsed.data.reason) ep.rejectionReason = parsed.data.reason;
-    }
-    addAuditLog(req.user!, 'EMPLOYER_UPDATED', 'employer', `Updated ${ep.businessName}`, user.id);
+  router.patch('/admin/employers/:id', requireAuth, (req: AuthedRequest, res) => {
+    addAuditLog(
+      req.user!,
+      'EMPLOYER_ACCESS_CHANGE_DENIED',
+      'employer',
+      `Unauthorized attempt by ${req.user!.role} to modify employer access/verification.`,
+      String(req.params.id),
+      'denied',
+    );
     saveStore();
-    res.json({ user: toPublicUser(user), profile: ep });
+    res.status(403).json({
+      error: 'Only the Verification Manager is authorized to approve, reject, revoke, or restore Employer access.',
+    });
   });
 
-  router.get('/admin/verifications', requireAuth, requirePermission('verifications', 'view'), (_req, res) => {
+  router.get('/admin/verifications', requireAuth, requireRole('verification_manager'), (_req, res) => {
     const store = getStore();
-    const workers = store.workerProfiles.map((wp) => ({
-      ...wp,
-      user: toPublicUser(store.users.find((u) => u.id === wp.userId)!),
-    }));
     const employers = store.employerProfiles.map((ep) => ({
       ...ep,
       user: toPublicUser(store.users.find((u) => u.id === ep.userId)!),
     }));
     res.json({
-      workers,
+      workers: [],
       employers,
-      history: store.verificationHistory,
+      history: store.verificationHistory.filter((h) => h.subjectType !== 'worker'),
     });
   });
 
@@ -1979,82 +2587,125 @@ export function createApiRouter(): express.Router {
     '/admin/verifications/:type/:id/decision',
     requireAuth,
     (req: AuthedRequest, res) => {
-      const decision = req.body?.decision === 'approved' ? 'approved' : 'rejected';
-      const requiredAction: ActionKey = decision === 'approved' ? 'approve' : 'reject';
-      const effectiveRole = req.activeRole || req.user!.role;
-      if (!isAdminRole(effectiveRole) || !hasPermission(req.user!.role, 'verifications', requiredAction)) {
-        res.status(403).json({ error: `Permission denied for verification ${requiredAction}.` });
+      if (req.params.type === 'worker') {
+        res.status(403).json({
+          error: 'Worker profile approval and rejection is excluded. Only Employer and Job postings require verification.',
+        });
         return;
       }
-      const subjectType = req.params.type === 'employer' ? 'employer' : 'worker';
+      const effectiveRole = req.activeRole || req.user!.role;
+      if (effectiveRole !== 'verification_manager') {
+        addAuditLog(
+          req.user!,
+          'EMPLOYER_VERIFICATION_DENIED',
+          'employer',
+          `Unauthorized attempt by ${effectiveRole} to decide employer verification.`,
+          String(req.params.id),
+          'denied',
+        );
+        saveStore();
+        res.status(403).json({
+          error: 'Only the Verification Manager is authorized to verify, reject, revoke, or restore Employer access.',
+        });
+        return;
+      }
+      const rawDecision = String(req.body?.decision || '');
+      if (!['approved', 'rejected', 'revoked', 'restored'].includes(rawDecision)) {
+        res.status(400).json({ error: 'Invalid verification decision.' });
+        return;
+      }
+      const decision = rawDecision as 'approved' | 'rejected' | 'revoked' | 'restored';
       const checklist = Array.isArray(req.body?.checklist) ? req.body.checklist.map(String) : [];
       const reason = String(req.body?.reason || '').trim().slice(0, 400);
-      if (decision === 'rejected' && !reason) {
-        res.status(400).json({ error: 'Provide a rejection reason.' });
+      if ((decision === 'rejected' || decision === 'revoked') && reason.length < 3) {
+        res.status(400).json({
+          error: decision === 'revoked' ? 'Provide a reason for revoking employer access.' : 'Provide a rejection reason.',
+        });
         return;
       }
 
       const store = getStore();
-      let subjectName = '';
-      if (subjectType === 'worker') {
-        const wp = store.workerProfiles.find((p) => p.userId === req.params.id);
-        const u = store.users.find((x) => x.id === req.params.id);
-        if (!wp || !u) {
-          res.status(404).json({ error: 'Worker record not found.' });
-          return;
-        }
-        wp.verificationStatus = decision;
-        wp.rejectionReason = decision === 'rejected' ? reason : '';
-        wp.documents.forEach((d) => (d.verificationStatus = decision));
-        subjectName = u.fullName;
-      } else {
-        const ep = store.employerProfiles.find((p) => p.userId === req.params.id);
-        if (!ep) {
-          res.status(404).json({ error: 'Employer record not found.' });
-          return;
-        }
-        ep.verificationStatus = decision;
-        ep.rejectionReason = decision === 'rejected' ? reason : '';
-        ep.documents.forEach((d) => (d.verificationStatus = decision));
-        for (const j of store.jobs) {
-          if (j.employerUserId === ep.userId) j.employerVerified = decision === 'approved';
-        }
-        subjectName = ep.businessName;
+      const ep = store.employerProfiles.find((p) => p.userId === req.params.id);
+      const empUser = store.users.find((u) => u.id === req.params.id && u.role === 'employer');
+      if (!ep || !empUser) {
+        res.status(404).json({ error: 'Employer record not found.' });
+        return;
       }
+      const now = new Date().toISOString();
+      if (decision === 'approved' || decision === 'restored') {
+        ep.verificationStatus = 'approved';
+        ep.rejectionReason = '';
+        empUser.accountStatus = 'active';
+        ep.documents.forEach((d) => (d.verificationStatus = 'approved'));
+        for (const j of store.jobs) {
+          if (j.employerUserId === ep.userId) j.employerVerified = true;
+        }
+      } else if (decision === 'revoked') {
+        ep.verificationStatus = 'revoked';
+        ep.rejectionReason = reason;
+        empUser.accountStatus = 'suspended';
+        bumpTokenVersion(empUser);
+        for (const j of store.jobs) {
+          if (j.employerUserId === ep.userId) j.employerVerified = false;
+        }
+      } else {
+        ep.verificationStatus = 'rejected';
+        ep.rejectionReason = reason;
+        ep.documents.forEach((d) => (d.verificationStatus = 'rejected'));
+        for (const j of store.jobs) {
+          if (j.employerUserId === ep.userId) j.employerVerified = false;
+        }
+      }
+      const subjectName = ep.businessName;
 
       store.verificationHistory.unshift({
         id: makeId('vh'),
-        subjectType,
-        subjectId: req.params.id,
+        subjectType: 'employer',
+        subjectId: empUser.id,
         subjectName,
         reviewedByName: req.user!.fullName,
         decision,
         checklist,
-        reason: reason || 'All verification checklist items approved.',
-        decidedAt: new Date().toISOString(),
+        reason:
+          reason ||
+          (decision === 'restored'
+            ? 'Employer access restored by Verification Manager.'
+            : 'All verification checklist items approved.'),
+        decidedAt: now,
       });
       store.notifications.unshift({
         id: makeId('not'),
-        userId: req.params.id,
-        title: `Verification ${decision === 'approved' ? 'Approved' : 'Rejected'}`,
+        userId: empUser.id,
+        title:
+          decision === 'approved'
+            ? 'Employer Access Approved'
+            : decision === 'restored'
+              ? 'Employer Access Restored'
+              : decision === 'revoked'
+                ? 'Employer Access Revoked'
+                : 'Employer Verification Rejected',
         message:
           decision === 'approved'
-            ? 'Your WorkBridge profile verification has been approved.'
-            : `Verification rejected: ${reason}`,
+            ? 'Your WorkBridge employer profile has been verified and approved.'
+            : decision === 'restored'
+              ? 'Your WorkBridge employer access has been restored by the Verification Manager.'
+              : decision === 'revoked'
+                ? `Your employer access has been revoked: ${reason}`
+                : `Verification rejected: ${reason}`,
         category: 'Verification Update',
         channel: 'in_app',
         isRead: false,
-        createdAt: new Date().toISOString(),
+        createdAt: now,
       });
       addAuditLog(
         req.user!,
-        `VERIFICATION_${decision.toUpperCase()}`,
-        subjectType,
-        `${subjectName} verification ${decision}. ${reason}`,
-        req.params.id,
+        `EMPLOYER_${decision.toUpperCase()}`,
+        'employer',
+        `${subjectName} employer access ${decision}. ${reason}`.trim(),
+        empUser.id,
       );
       saveStore();
-      res.json({ ok: true, decision });
+      res.json({ ok: true, decision, verificationStatus: ep.verificationStatus, accountStatus: empUser.accountStatus });
     },
   );
 
@@ -2118,6 +2769,24 @@ export function createApiRouter(): express.Router {
       res.status(404).json({ error: 'Job not found.' });
       return;
     }
+    if (
+      parsed.data.status === 'active' &&
+      ['pending_verification', 'under_review', 'changes_required', 'rejected'].includes(job.status)
+    ) {
+      addAuditLog(
+        req.user!,
+        'JOB_VERIFICATION_DENIED',
+        'job',
+        `Unauthorized attempt by ${req.user!.role} to approve unverified job "${job.title}".`,
+        job.id,
+        'denied',
+      );
+      saveStore();
+      res.status(403).json({
+        error: 'Only the Verification Manager can verify and approve Employer job postings.',
+      });
+      return;
+    }
     job.status = parsed.data.status;
     addAuditLog(req.user!, 'JOB_STATUS_CHANGED', 'job', `${job.title} → ${parsed.data.status}`, job.id);
     saveStore();
@@ -2151,46 +2820,37 @@ export function createApiRouter(): express.Router {
     });
   });
 
-  router.get('/admin/complaints', requireAuth, requirePermission('complaints', 'view'), (_req, res) => {
-    const store = getStore();
-    res.json({
-      complaints: store.complaints,
-      supportStaff: store.users
-        .filter((u) => isAdminRole(u.role))
-        .map((u) => ({ id: u.id, fullName: u.fullName, role: u.role })),
+  router.get('/admin/complaints', requireAuth, (req: AuthedRequest, res) => {
+    addAuditLog(
+      req.user!,
+      'COMPLAINTS_ACCESS_DENIED',
+      'complaint',
+      `Unauthorized attempt by ${req.user!.role} to access /admin/complaints.`,
+      undefined,
+      'denied',
+    );
+    saveStore();
+    res.status(403).json({
+      error:
+        req.user!.role === 'super_admin'
+          ? 'Use the read-only Support Monitoring panel to inspect support conversations.'
+          : 'Only the Support Manager is authorized to view and handle complaints and queries.',
     });
   });
 
-  router.patch('/admin/complaints/:id', requireAuth, requirePermission('complaints', 'edit'), (req: AuthedRequest, res) => {
-    const schema = z.object({
-      status: z.enum(['Open', 'Assigned', 'In Progress', 'Resolved', 'Closed']).optional(),
-      assignedToUserId: z.string().optional(),
-      resolutionNote: z.string().max(1000).optional(),
-    });
-    const parsed = schema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ error: 'Invalid complaint update.' });
-      return;
-    }
-    const store = getStore();
-    const cmp = store.complaints.find((c) => c.id === req.params.id);
-    if (!cmp) {
-      res.status(404).json({ error: 'Complaint not found.' });
-      return;
-    }
-    if (parsed.data.status) cmp.status = parsed.data.status;
-    if (parsed.data.assignedToUserId) {
-      const staff = store.users.find((u) => u.id === parsed.data.assignedToUserId);
-      cmp.assignedToUserId = parsed.data.assignedToUserId;
-      cmp.assignedToName = staff?.fullName || '';
-    }
-    if (parsed.data.resolutionNote !== undefined) {
-      cmp.resolutionNote = parsed.data.resolutionNote;
-    }
-    cmp.updatedAt = new Date().toISOString();
-    addAuditLog(req.user!, 'COMPLAINT_UPDATED', 'complaint', `${cmp.ticketNo} updated to ${cmp.status}`, cmp.id);
+  router.patch('/admin/complaints/:id', requireAuth, (req: AuthedRequest, res) => {
+    addAuditLog(
+      req.user!,
+      'COMPLAINT_MUTATION_DENIED',
+      'complaint',
+      `Unauthorized attempt by ${req.user!.role} to modify complaint ${req.params.id}.`,
+      String(req.params.id),
+      'denied',
+    );
     saveStore();
-    res.json({ complaint: cmp });
+    res.status(403).json({
+      error: 'Only the Support Manager can reply to, update, resolve, or close complaints and queries. Staff reassignment is disabled.',
+    });
   });
 
   router.get('/admin/notifications', requireAuth, requirePermission('notifications', 'view'), (_req, res) => {
@@ -2298,7 +2958,7 @@ export function createApiRouter(): express.Router {
       return;
     }
     if (role.slug === 'super_admin') {
-      res.status(400).json({ error: 'Super Admin always retains full permissions.' });
+      res.status(400).json({ error: 'Super Admin permissions are locked to protect role boundaries.' });
       return;
     }
     const incoming = req.body?.permissions;
@@ -2306,7 +2966,35 @@ export function createApiRouter(): express.Router {
       res.status(400).json({ error: 'Invalid permission matrix.' });
       return;
     }
-    role.permissions = incoming;
+    const sanitized: PermissionMap = { ...incoming };
+    // Never allow bypassing the strict Role Authority Matrix
+    if (role.slug === 'admin') {
+      delete sanitized.verifications;
+      delete sanitized.complaints;
+      if (Array.isArray(sanitized.employers)) {
+        sanitized.employers = sanitized.employers.filter((a) => a === 'view' || a === 'export');
+      }
+      if (Array.isArray(sanitized.jobs)) {
+        sanitized.jobs = sanitized.jobs.filter((a) => a !== 'approve' && a !== 'reject');
+      }
+      if (Array.isArray(sanitized.workers)) {
+        sanitized.workers = sanitized.workers.filter((a) => a !== 'approve' && a !== 'reject');
+      }
+    } else if (role.slug === 'verification_manager') {
+      delete sanitized.complaints;
+      sanitized.verifications = ['view', 'approve', 'reject'];
+      sanitized.employers = ['view', 'approve', 'reject'];
+      sanitized.jobs = ['view', 'approve', 'reject'];
+    } else if (role.slug === 'support_manager') {
+      delete sanitized.verifications;
+      if (Array.isArray(sanitized.employers)) {
+        sanitized.employers = sanitized.employers.filter((a) => a === 'view');
+      }
+      if (Array.isArray(sanitized.jobs)) {
+        sanitized.jobs = sanitized.jobs.filter((a) => a === 'view');
+      }
+    }
+    role.permissions = sanitized;
     addAuditLog(
       req.user!,
       'PERMISSIONS_UPDATED',
@@ -2332,6 +3020,7 @@ export function createApiRouter(): express.Router {
       mobile: z.string().trim().min(8).max(16),
       password: z.string().min(8).max(128),
       role: z.enum(['admin', 'verification_manager', 'support_manager']),
+      accountStatus: z.enum(['active', 'pending_verification']).optional(),
       allowedPortalRoles: z.array(z.enum(['worker', 'employer'])).optional(),
     });
     const parsed = schema.safeParse(req.body);
@@ -2355,7 +3044,7 @@ export function createApiRouter(): express.Router {
       email: emailLower,
       mobile: parsed.data.mobile,
       role: parsed.data.role,
-      accountStatus: 'active',
+      accountStatus: parsed.data.accountStatus || 'active',
       emailVerified: true,
       mobileVerified: true,
       createdAt: new Date().toISOString(),
@@ -2365,7 +3054,13 @@ export function createApiRouter(): express.Router {
       allowedPortalRoles,
     };
     store.users.push(user);
-    addAuditLog(req.user!, 'ADMIN_CREATED', 'user', `Created ${user.role}: ${user.email}`, user.id);
+    addAuditLog(
+      req.user!,
+      user.accountStatus === 'pending_verification' ? 'ADMIN_REQUEST_CREATED' : 'ADMIN_CREATED',
+      'user',
+      `Created ${user.role} (${user.accountStatus}): ${user.email}`,
+      user.id,
+    );
     saveStore();
     res.status(201).json({ admin: toPublicUser(user) });
   });
@@ -2374,10 +3069,13 @@ export function createApiRouter(): express.Router {
     const schema = z.object({
       fullName: z.string().trim().min(2).max(120).optional(),
       mobile: z.string().trim().min(8).max(16).optional(),
-      accountStatus: z.enum(['active', 'inactive', 'suspended', 'blocked']).optional(),
+      accountStatus: z
+        .enum(['active', 'inactive', 'suspended', 'blocked', 'pending_verification', 'rejected'])
+        .optional(),
       role: z.enum(['admin', 'verification_manager', 'support_manager']).optional(),
       allowedPortalRoles: z.array(z.enum(['worker', 'employer'])).optional(),
       revokeSessions: z.boolean().optional(),
+      reason: z.string().trim().max(300).optional(),
     });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) {
@@ -2401,6 +3099,7 @@ export function createApiRouter(): express.Router {
       target.mobile = parsed.data.mobile;
       changes.push('mobile');
     }
+    const previousStatus = target.accountStatus;
     if (parsed.data.accountStatus && parsed.data.accountStatus !== target.accountStatus) {
       target.accountStatus = parsed.data.accountStatus;
       changes.push(`status->${parsed.data.accountStatus}`);
@@ -2425,13 +3124,20 @@ export function createApiRouter(): express.Router {
       bumpTokenVersion(target);
       changes.push('sessions_revoked');
     }
+    const reasonSuffix = parsed.data.reason ? ` Reason: ${parsed.data.reason}` : '';
+    const auditAction =
+      parsed.data.accountStatus === 'active' && previousStatus === 'pending_verification'
+        ? 'ADMIN_APPROVED'
+        : parsed.data.accountStatus === 'rejected'
+          ? 'ADMIN_REJECTED'
+          : parsed.data.accountStatus && parsed.data.accountStatus !== 'active'
+            ? 'ADMIN_ACCESS_REVOKED'
+            : 'ADMIN_UPDATED';
     addAuditLog(
       req.user!,
-      parsed.data.accountStatus && parsed.data.accountStatus !== 'active'
-        ? 'ADMIN_ACCESS_REVOKED'
-        : 'ADMIN_UPDATED',
+      auditAction,
       'user',
-      `Updated admin ${target.email} (${changes.join(', ') || 'no changes'})`,
+      `Updated admin ${target.email} (${changes.join(', ') || 'no changes'})${reasonSuffix}`,
       target.id,
     );
     saveStore();
@@ -2466,9 +3172,76 @@ export function createApiRouter(): express.Router {
     res.json({ ok: true, admin: toPublicUser(target) });
   });
 
-  router.get('/admin/audit-logs', requireAuth, requireRole('super_admin'), (_req, res) => {
-    res.json({ logs: getStore().auditLogs });
+  // Read-only immutable Activity Logs (Admin & Super Admin ONLY)
+  router.get('/admin/audit-logs', requireAuth, requireRole('super_admin', 'admin'), (req, res) => {
+    const store = getStore();
+    const q = String(req.query.q || '').trim().toLowerCase();
+    const roleFilter = String(req.query.role || 'all').trim();
+    const actionFilter = String(req.query.action || req.query.activityType || 'all').trim();
+    const dateFrom = String(req.query.dateFrom || '').trim();
+    const dateTo = String(req.query.dateTo || '').trim();
+    const page = Math.max(1, parseInt(String(req.query.page || '1'), 10) || 1);
+    const pageSize = Math.min(100, Math.max(5, parseInt(String(req.query.pageSize || '20'), 10) || 20));
+
+    const userRoleMap = new Map(store.users.map((u) => [u.id, u.role]));
+    const enriched = store.auditLogs.map((l) => ({
+      ...l,
+      actorRole: l.actorRole || (l.actorUserId ? userRoleMap.get(l.actorUserId) : undefined),
+      module: l.module || l.entityType,
+      status: l.status || 'success',
+    }));
+
+    const actionTypes = Array.from(new Set(enriched.map((l) => l.action))).sort();
+
+    let filtered = enriched.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+    if (roleFilter && roleFilter !== 'all') {
+      filtered = filtered.filter((l) => l.actorRole === roleFilter);
+    }
+    if (actionFilter && actionFilter !== 'all') {
+      filtered = filtered.filter((l) => l.action === actionFilter);
+    }
+    if (dateFrom) {
+      filtered = filtered.filter((l) => l.createdAt.slice(0, 10) >= dateFrom);
+    }
+    if (dateTo) {
+      filtered = filtered.filter((l) => l.createdAt.slice(0, 10) <= dateTo);
+    }
+    if (q) {
+      filtered = filtered.filter(
+        (l) =>
+          l.actorName.toLowerCase().includes(q) ||
+          l.action.toLowerCase().includes(q) ||
+          l.details.toLowerCase().includes(q) ||
+          (l.module || '').toLowerCase().includes(q) ||
+          (l.entityId || '').toLowerCase().includes(q),
+      );
+    }
+
+    const total = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    const safePage = Math.min(page, totalPages);
+    const start = (safePage - 1) * pageSize;
+
+    res.json({
+      logs: filtered.slice(start, start + pageSize),
+      total,
+      page: safePage,
+      pageSize,
+      totalPages,
+      actionTypes,
+      readOnly: true,
+    });
   });
+
+  // Explicitly block any mutation or deletion of Activity Logs
+  for (const method of ['post', 'put', 'patch', 'delete'] as const) {
+    router[method]('/admin/audit-logs', requireAuth, (_req, res) => {
+      res.status(405).json({ error: 'Activity logs are read-only and cannot be modified or deleted.' });
+    });
+    router[method]('/admin/audit-logs/:id', requireAuth, (_req, res) => {
+      res.status(405).json({ error: 'Activity logs are read-only and cannot be modified or deleted.' });
+    });
+  }
 
   router.get('/admin/settings', requireAuth, requirePermission('settings', 'view'), (_req, res) => {
     res.json({ settings: getStore().settings });
@@ -2496,6 +3269,1091 @@ export function createApiRouter(): express.Router {
     addAuditLog(req.user!, 'SETTINGS_UPDATED', 'settings', 'Updated platform configuration.');
     saveStore();
     res.json({ settings: store.settings });
+  });
+
+  // ---------------- VERIFICATION MANAGER PORTAL ----------------
+
+  function requireVerifier(req: AuthedRequest, res: Response, next: NextFunction): void {
+    const role = req.activeRole || req.user?.role;
+    if (!req.user || role !== 'verification_manager') {
+      res.status(403).json({ error: 'Verification Manager access required.' });
+      return;
+    }
+    next();
+  }
+
+  router.get('/verification/dashboard', requireAuth, requireVerifier, (_req, res) => {
+    const store = getStore();
+    const nonRemoved = store.jobs.filter((j) => j.status !== 'removed' && j.status !== 'draft');
+    res.json({
+      stats: {
+        totalSubmitted: nonRemoved.length,
+        awaitingVerification: nonRemoved.filter((j) => j.status === 'pending_verification').length,
+        underReview: nonRemoved.filter((j) => j.status === 'under_review').length,
+        approved: nonRemoved.filter((j) => j.status === 'active' || j.status === 'paused' || j.status === 'closed').length,
+        rejected: nonRemoved.filter((j) => j.status === 'rejected').length,
+        changesRequired: nonRemoved.filter((j) => j.status === 'changes_required').length,
+        pendingEmployers: store.employerProfiles.filter((e) => e.verificationStatus === 'pending').length,
+        revokedEmployers: store.employerProfiles.filter((e) => e.verificationStatus === 'revoked').length,
+      },
+      recentHistory: store.verificationHistory.filter((h) => h.subjectType === 'job' || h.subjectType === 'employer').slice(0, 12),
+    });
+  });
+
+  // Verification Manager exclusive Employer / Job Provider Access Control
+  router.get('/verification/employers', requireAuth, requireVerifier, (req: AuthedRequest, res) => {
+    const store = getStore();
+    const statusFilter = String(req.query.status || 'all').trim();
+    const q = String(req.query.q || '').trim().toLowerCase();
+
+    let employers = store.employerProfiles
+      .map((ep) => {
+        const empUser = store.users.find((u) => u.id === ep.userId);
+        if (!empUser) return null;
+        return {
+          ...ep,
+          user: toPublicUser(empUser),
+          jobsCount: store.jobs.filter((j) => j.employerUserId === empUser.id && j.status !== 'removed').length,
+          history: store.verificationHistory
+            .filter((h) => h.subjectType === 'employer' && h.subjectId === empUser.id)
+            .slice(0, 10),
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => Boolean(x));
+
+    if (statusFilter !== 'all') {
+      employers = employers.filter((e) => e.verificationStatus === statusFilter);
+    }
+    if (q) {
+      employers = employers.filter(
+        (e) =>
+          e.businessName.toLowerCase().includes(q) ||
+          e.user.fullName.toLowerCase().includes(q) ||
+          e.user.email.toLowerCase().includes(q) ||
+          e.employerCode.toLowerCase().includes(q) ||
+          e.city.toLowerCase().includes(q),
+      );
+    }
+
+    res.json({
+      employers,
+      history: store.verificationHistory.filter((h) => h.subjectType === 'employer').slice(0, 40),
+    });
+  });
+
+  router.post('/verification/employers/:id/decision', requireAuth, requireVerifier, (req: AuthedRequest, res) => {
+    const schema = z.object({
+      decision: z.enum(['approved', 'rejected', 'revoked', 'restored']),
+      reason: z.string().trim().max(500).optional(),
+      checklist: z.array(z.string().trim().max(160)).optional(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid employer access decision.' });
+      return;
+    }
+    const { decision, reason = '', checklist = [] } = parsed.data;
+    if ((decision === 'rejected' || decision === 'revoked') && reason.trim().length < 5) {
+      res.status(400).json({
+        error:
+          decision === 'revoked'
+            ? 'Provide a clear reason for revoking employer access (min 5 characters).'
+            : 'Provide a clear rejection reason (min 5 characters).',
+      });
+      return;
+    }
+
+    const store = getStore();
+    const ep = store.employerProfiles.find((p) => p.userId === req.params.id);
+    const empUser = store.users.find((u) => u.id === req.params.id && u.role === 'employer');
+    if (!ep || !empUser) {
+      res.status(404).json({ error: 'Employer record not found.' });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    if (decision === 'approved' || decision === 'restored') {
+      ep.verificationStatus = 'approved';
+      ep.rejectionReason = '';
+      empUser.accountStatus = 'active';
+      ep.documents.forEach((d) => (d.verificationStatus = 'approved'));
+      for (const j of store.jobs) {
+        if (j.employerUserId === empUser.id) j.employerVerified = true;
+      }
+    } else if (decision === 'revoked') {
+      ep.verificationStatus = 'revoked';
+      ep.rejectionReason = reason;
+      empUser.accountStatus = 'suspended';
+      bumpTokenVersion(empUser);
+      for (const j of store.jobs) {
+        if (j.employerUserId === empUser.id) j.employerVerified = false;
+      }
+    } else {
+      ep.verificationStatus = 'rejected';
+      ep.rejectionReason = reason;
+      ep.documents.forEach((d) => (d.verificationStatus = 'rejected'));
+      for (const j of store.jobs) {
+        if (j.employerUserId === empUser.id) j.employerVerified = false;
+      }
+    }
+
+    store.verificationHistory.unshift({
+      id: makeId('vh'),
+      subjectType: 'employer',
+      subjectId: empUser.id,
+      subjectName: ep.businessName,
+      reviewedByName: req.user!.fullName,
+      decision,
+      checklist,
+      reason:
+        reason ||
+        (decision === 'restored'
+          ? 'Employer access restored by Verification Manager.'
+          : 'All employer verification checks passed.'),
+      decidedAt: now,
+    });
+    store.notifications.unshift({
+      id: makeId('not'),
+      userId: empUser.id,
+      title:
+        decision === 'approved'
+          ? 'Employer Access Approved'
+          : decision === 'restored'
+            ? 'Employer Access Restored'
+            : decision === 'revoked'
+              ? 'Employer Access Revoked'
+              : 'Employer Verification Rejected',
+      message:
+        decision === 'approved'
+          ? 'Your WorkBridge employer profile has been verified and approved.'
+          : decision === 'restored'
+            ? 'Your WorkBridge employer access has been restored by the Verification Manager.'
+            : decision === 'revoked'
+              ? `Your employer access has been revoked: ${reason}. Historical records remain preserved.`
+              : `Verification rejected: ${reason}`,
+      category: 'Verification Update',
+      channel: 'in_app',
+      isRead: false,
+      createdAt: now,
+    });
+    addAuditLog(
+      req.user!,
+      `EMPLOYER_${decision.toUpperCase()}`,
+      'employer',
+      `${ep.businessName} → ${decision}. ${reason}`.trim(),
+      empUser.id,
+    );
+    saveStore();
+    res.json({
+      ok: true,
+      decision,
+      employer: {
+        ...ep,
+        user: toPublicUser(empUser),
+      },
+    });
+  });
+
+  router.get('/verification/jobs', requireAuth, requireVerifier, (req, res) => {
+    const store = getStore();
+    const status = String(req.query.status || 'all').trim();
+    const q = String(req.query.q || '').trim().toLowerCase();
+    let jobs = store.jobs.filter((j) => j.status !== 'removed' && j.status !== 'draft');
+    if (status && status !== 'all') {
+      if (status === 'approved') {
+        jobs = jobs.filter((j) => j.status === 'active' || j.status === 'paused' || j.status === 'closed');
+      } else {
+        jobs = jobs.filter((j) => j.status === status);
+      }
+    }
+    if (q) {
+      jobs = jobs.filter(
+        (j) =>
+          j.title.toLowerCase().includes(q) ||
+          j.employerName.toLowerCase().includes(q) ||
+          j.city.toLowerCase().includes(q) ||
+          j.categoryName.toLowerCase().includes(q),
+      );
+    }
+
+    const enriched = jobs.map((job) => {
+      const empProfile = store.employerProfiles.find((e) => e.userId === job.employerUserId);
+      const empUser = store.users.find((u) => u.id === job.employerUserId);
+      const duplicateTitleCount = store.jobs.filter(
+        (other) =>
+          other.id !== job.id &&
+          other.status !== 'removed' &&
+          other.employerUserId === job.employerUserId &&
+          other.title.trim().toLowerCase() === job.title.trim().toLowerCase(),
+      ).length;
+      return {
+        ...enrichJob(job),
+        employerDetails: empProfile
+          ? {
+              businessName: empProfile.businessName,
+              employerCode: empProfile.employerCode,
+              businessCategory: empProfile.businessCategory,
+              city: empProfile.city,
+              state: empProfile.state,
+              address: empProfile.address,
+              verificationStatus: empProfile.verificationStatus,
+              documents: empProfile.documents,
+              contactName: empUser?.fullName || job.employerName,
+              contactEmail: empUser?.email || '',
+              contactMobile: empUser?.mobile || '',
+            }
+          : null,
+        flags: {
+          possibleDuplicate: duplicateTitleCount > 0,
+          unverifiedEmployer: empProfile?.verificationStatus !== 'approved',
+          unusuallyHighWage: job.dailyWage > 5000,
+        },
+      };
+    });
+
+    res.json({ jobs: enriched });
+  });
+
+  router.post('/verification/jobs/:id/decision', requireAuth, requireVerifier, (req: AuthedRequest, res) => {
+    const schema = z.object({
+      decision: z.enum(['under_review', 'approved', 'rejected', 'changes_required']),
+      reason: z.string().trim().max(800).optional(),
+      checklist: z.array(z.string().trim().max(160)).optional(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid verification decision.' });
+      return;
+    }
+    const { decision, reason = '', checklist = [] } = parsed.data;
+    if ((decision === 'rejected' || decision === 'changes_required') && reason.trim().length < 5) {
+      res.status(400).json({
+        error:
+          decision === 'rejected'
+            ? 'Provide a clear rejection reason (min 5 characters).'
+            : 'Provide clear feedback explaining the requested changes (min 5 characters).',
+      });
+      return;
+    }
+
+    const store = getStore();
+    const job = store.jobs.find((j) => j.id === req.params.id && j.status !== 'removed');
+    if (!job) {
+      res.status(404).json({ error: 'Job posting not found.' });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    job.verifiedByUserId = req.user!.id;
+    job.verifiedByName = req.user!.fullName;
+    job.verifiedAt = now;
+    job.verificationNotes = reason || undefined;
+
+    if (decision === 'approved') {
+      job.status = 'active';
+      job.rejectionReason = '';
+      maybeActivateJobSideEffects(store, job);
+      store.notifications.unshift({
+        id: makeId('not'),
+        userId: job.employerUserId,
+        title: `Job Approved: ${job.title}`,
+        message: 'Your job posting passed verification and is now live for workers.',
+        category: 'Verification Update',
+        channel: 'in_app',
+        isRead: false,
+        createdAt: now,
+      });
+    } else if (decision === 'rejected') {
+      job.status = 'rejected';
+      job.rejectionReason = reason;
+      store.notifications.unshift({
+        id: makeId('not'),
+        userId: job.employerUserId,
+        title: `Job Rejected: ${job.title}`,
+        message: `Reason: ${reason}. You can edit and resubmit this job.`,
+        category: 'Verification Update',
+        channel: 'in_app',
+        isRead: false,
+        createdAt: now,
+      });
+    } else if (decision === 'changes_required') {
+      job.status = 'changes_required';
+      job.rejectionReason = reason;
+      store.notifications.unshift({
+        id: makeId('not'),
+        userId: job.employerUserId,
+        title: `Changes Requested: ${job.title}`,
+        message: `Feedback: ${reason}. Please update and resubmit for approval.`,
+        category: 'Verification Update',
+        channel: 'in_app',
+        isRead: false,
+        createdAt: now,
+      });
+    } else {
+      job.status = 'under_review';
+    }
+
+    store.verificationHistory.unshift({
+      id: makeId('vh'),
+      subjectType: 'job',
+      subjectId: job.id,
+      subjectName: job.title,
+      reviewedByName: req.user!.fullName,
+      decision,
+      checklist,
+      reason: reason || (decision === 'approved' ? 'All job verification checks passed.' : 'Marked under review.'),
+      decidedAt: now,
+    });
+
+    addAuditLog(
+      req.user!,
+      `JOB_VERIFICATION_${decision.toUpperCase()}`,
+      'job',
+      `"${job.title}" → ${decision}. ${reason}`.trim(),
+      job.id,
+    );
+    saveStore();
+    res.json({ job: enrichJob(job), decision });
+  });
+
+  router.get('/verification/history', requireAuth, requireVerifier, (_req, res) => {
+    const store = getStore();
+    res.json({
+      history: store.verificationHistory.filter((h) => h.subjectType === 'job' || h.subjectType === 'employer'),
+    });
+  });
+
+  // ---------------- SUPPORT MANAGER PORTAL ----------------
+
+  function requireSupport(req: AuthedRequest, res: Response, next: NextFunction): void {
+    const role = req.activeRole || req.user?.role;
+    if (!req.user || role !== 'support_manager') {
+      res.status(403).json({
+        error:
+          role === 'super_admin'
+            ? 'Super Admin has read-only access via Support Monitoring and cannot handle or modify support queries.'
+            : 'Support Manager access required.',
+      });
+      return;
+    }
+    next();
+  }
+
+  router.get('/support/dashboard', requireAuth, requireSupport, (req: AuthedRequest, res) => {
+    const store = getStore();
+    const list = store.complaints.filter(
+      (c) => !c.assignedToUserId || c.assignedToUserId === req.user!.id,
+    );
+    res.json({
+      stats: {
+        total: list.length,
+        newCount: list.filter((c) => c.status === 'New' || c.status === 'Open').length,
+        pending: list.filter((c) => c.status === 'Pending' || c.status === 'Awaiting User' || c.status === 'Assigned').length,
+        inProgress: list.filter((c) => c.status === 'In Progress').length,
+        resolved: list.filter((c) => c.status === 'Resolved').length,
+        closed: list.filter((c) => c.status === 'Closed').length,
+        workerQueries: list.filter((c) => c.submittedByRole === 'worker').length,
+        employerQueries: list.filter((c) => c.submittedByRole === 'employer').length,
+        escalated: list.filter((c) => Boolean(c.escalated)).length,
+      },
+      staff: [{ id: req.user!.id, fullName: req.user!.fullName, role: req.user!.role }],
+    });
+  });
+
+  router.get('/support/tickets', requireAuth, requireSupport, (req: AuthedRequest, res) => {
+    const store = getStore();
+    const status = String(req.query.status || 'all').trim();
+    const priority = String(req.query.priority || 'all').trim();
+    const role = String(req.query.role || 'all').trim();
+    const category = String(req.query.category || 'all').trim();
+    const escalatedOnly = req.query.escalated === 'true';
+    const q = String(req.query.q || '').trim().toLowerCase();
+
+    let list = store.complaints.filter(
+      (c) => !c.assignedToUserId || c.assignedToUserId === req.user!.id,
+    );
+    if (status && status !== 'all') {
+      if (status === 'New') list = list.filter((c) => c.status === 'New' || c.status === 'Open');
+      else if (status === 'Pending')
+        list = list.filter((c) => c.status === 'Pending' || c.status === 'Awaiting User' || c.status === 'Assigned');
+      else list = list.filter((c) => c.status === status);
+    }
+    if (priority && priority !== 'all') list = list.filter((c) => c.priority === priority);
+    if (role && role !== 'all') list = list.filter((c) => c.submittedByRole === role);
+    if (category && category !== 'all') list = list.filter((c) => (c.category || 'General') === category);
+    if (escalatedOnly) list = list.filter((c) => Boolean(c.escalated));
+    if (q) {
+      list = list.filter(
+        (c) =>
+          c.ticketNo.toLowerCase().includes(q) ||
+          c.subject.toLowerCase().includes(q) ||
+          c.submittedByName.toLowerCase().includes(q) ||
+          c.description.toLowerCase().includes(q),
+      );
+    }
+
+    res.json({
+      tickets: list.map((c) => ({
+        ...c,
+        messageCount: (c.messages || []).length,
+        lastMessageAt: (c.messages || []).at(-1)?.createdAt || c.updatedAt,
+      })),
+    });
+  });
+
+  router.get('/support/tickets/:id', requireAuth, requireSupport, (req: AuthedRequest, res) => {
+    const store = getStore();
+    const cmp = store.complaints.find((c) => c.id === req.params.id);
+    if (!cmp) {
+      res.status(404).json({ error: 'Support ticket not found.' });
+      return;
+    }
+    if (cmp.assignedToUserId && cmp.assignedToUserId !== req.user!.id) {
+      res.status(403).json({ error: 'This query is not assigned to your account.' });
+      return;
+    }
+    addAuditLog(req.user!, 'SUPPORT_TICKET_VIEWED', 'complaint', `Viewed ticket ${cmp.ticketNo}`, cmp.id);
+    saveStore();
+    const submitter = store.users.find((u) => u.id === cmp.submittedByUserId);
+    const wp = store.workerProfiles.find((p) => p.userId === cmp.submittedByUserId);
+    const ep = store.employerProfiles.find((p) => p.userId === cmp.submittedByUserId);
+    res.json({
+      ticket: cmp,
+      submitterAccount: submitter
+        ? {
+            id: submitter.id,
+            fullName: submitter.fullName,
+            email: submitter.email,
+            mobile: submitter.mobile,
+            role: submitter.role,
+            accountStatus: submitter.accountStatus,
+            city: wp?.city || ep?.city || '',
+            code: wp?.workerCode || ep?.employerCode || '',
+            businessName: ep?.businessName,
+            verificationStatus: wp?.verificationStatus || ep?.verificationStatus,
+          }
+        : null,
+    });
+  });
+
+  router.post('/support/tickets/:id/messages', requireAuth, requireSupport, (req: AuthedRequest, res) => {
+    const schema = z.object({
+      body: z.string().trim().min(1).max(2500),
+      isInternal: z.boolean().optional(),
+      isInfoRequest: z.boolean().optional(),
+      attachments: z.array(attachmentSchema).optional(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Enter a message before sending.' });
+      return;
+    }
+    const { valid: validAttachments, error: attErr } = sanitizeAttachments(parsed.data.attachments);
+    if (attErr) {
+      res.status(400).json({ error: attErr });
+      return;
+    }
+    const store = getStore();
+    const cmp = store.complaints.find((c) => c.id === req.params.id);
+    if (!cmp) {
+      res.status(404).json({ error: 'Support ticket not found.' });
+      return;
+    }
+    const now = new Date().toISOString();
+    const isInternal = Boolean(parsed.data.isInternal);
+    const isInfoRequest = !isInternal && Boolean(parsed.data.isInfoRequest);
+    if (!Array.isArray(cmp.messages)) cmp.messages = [];
+    const msg: SupportMessage = {
+      id: makeId('smsg'),
+      complaintId: cmp.id,
+      senderId: req.user!.id,
+      senderName: req.user!.fullName,
+      senderRole: req.user!.role,
+      body: parsed.data.body,
+      isInternal,
+      isInfoRequest,
+      attachments: validAttachments,
+      createdAt: now,
+    };
+    cmp.messages.push(msg);
+
+    if (!cmp.assignedToUserId) {
+      cmp.assignedToUserId = req.user!.id;
+      cmp.assignedToName = req.user!.fullName;
+    }
+    if (!isInternal) {
+      if (!cmp.firstResponseAt) cmp.firstResponseAt = now;
+      if (isInfoRequest) cmp.status = 'Awaiting User';
+      else if (cmp.status === 'New' || cmp.status === 'Open' || cmp.status === 'Pending') {
+        cmp.status = 'In Progress';
+      }
+      store.notifications.unshift({
+        id: makeId('not'),
+        userId: cmp.submittedByUserId,
+        title: isInfoRequest
+          ? `More Info Requested (${cmp.ticketNo})`
+          : `New Support Reply (${cmp.ticketNo})`,
+        message: parsed.data.body.slice(0, 140),
+        category: 'Support Update',
+        channel: 'in_app',
+        isRead: false,
+        createdAt: now,
+      });
+    }
+    cmp.updatedAt = now;
+    addAuditLog(
+      req.user!,
+      isInternal ? 'SUPPORT_INTERNAL_NOTE_ADDED' : 'SUPPORT_REPLY_SENT',
+      'complaint',
+      `${isInternal ? 'Internal note' : 'Reply'} on ${cmp.ticketNo}`,
+      cmp.id,
+    );
+    saveStore();
+    res.status(201).json({ ticket: cmp, message: msg });
+  });
+
+  router.patch('/support/tickets/:id', requireAuth, requireSupport, (req: AuthedRequest, res) => {
+    const schema = z.object({
+      status: z
+        .enum(['Open', 'New', 'Pending', 'Assigned', 'In Progress', 'Awaiting User', 'Resolved', 'Closed'])
+        .optional(),
+      priority: z.enum(['Low', 'Medium', 'High']).optional(),
+      assignedToUserId: z.string().optional(),
+      escalated: z.boolean().optional(),
+      escalationNote: z.string().trim().max(600).optional(),
+      escalationSeverity: z.enum(['High', 'Critical']).optional(),
+      resolutionNote: z.string().max(1000).optional(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid ticket update.' });
+      return;
+    }
+    const store = getStore();
+    const cmp = store.complaints.find((c) => c.id === req.params.id);
+    if (!cmp) {
+      res.status(404).json({ error: 'Support ticket not found.' });
+      return;
+    }
+    if (!Array.isArray(cmp.escalationHistory)) cmp.escalationHistory = [];
+    const now = new Date().toISOString();
+    const previousStatus = cmp.status;
+
+    if (parsed.data.escalated === true) {
+      const reason = String(parsed.data.escalationNote || '').trim();
+      if (reason.length < 5) {
+        res.status(400).json({
+          error: 'Provide a clear escalation reason (minimum 5 characters) before escalating to Super Admin.',
+        });
+        return;
+      }
+      const severity: EscalationSeverity = parsed.data.escalationSeverity || 'High';
+      cmp.escalated = true;
+      cmp.escalationNote = reason;
+      cmp.escalationSeverity = severity;
+      cmp.escalationStatus = 'pending_super_admin';
+      cmp.escalatedByUserId = req.user!.id;
+      cmp.escalatedByName = req.user!.fullName;
+      cmp.escalatedAt = now;
+      cmp.priority = 'High';
+      cmp.escalationHistory.unshift({
+        id: makeId('esc'),
+        action: 'escalated',
+        actorUserId: req.user!.id,
+        actorName: req.user!.fullName,
+        actorRole: req.user!.role,
+        severity,
+        reason,
+        previousStatus,
+        nextStatus: parsed.data.status || cmp.status,
+        createdAt: now,
+      });
+      // Notify all active Super Admins of the escalated complaint
+      for (const sa of store.users.filter((u) => u.role === 'super_admin' && u.accountStatus === 'active')) {
+        store.notifications.unshift({
+          id: makeId('not'),
+          userId: sa.id,
+          title: `Escalated ${severity} Ticket: ${cmp.ticketNo}`,
+          message: `${req.user!.fullName} escalated "${cmp.subject}": ${reason.slice(0, 140)}`,
+          category: 'Support Escalation',
+          channel: 'in_app',
+          isRead: false,
+          createdAt: now,
+        });
+      }
+      addAuditLog(
+        req.user!,
+        'SUPPORT_TICKET_ESCALATED',
+        'complaint',
+        `Escalated ${cmp.ticketNo} [${severity}] to Super Admin. Reason: ${reason}`,
+        cmp.id,
+      );
+    }
+
+    if (parsed.data.status) {
+      cmp.status = parsed.data.status;
+      if (parsed.data.status === 'Resolved' && !cmp.resolvedAt) cmp.resolvedAt = now;
+      if (parsed.data.status === 'Closed' && !cmp.closedAt) {
+        cmp.closedAt = now;
+        if (!cmp.resolvedAt) cmp.resolvedAt = now;
+      }
+      if (canSuperAdminHandleComplaint(cmp) && parsed.data.status !== previousStatus) {
+        cmp.escalationHistory.unshift({
+          id: makeId('esc'),
+          action:
+            parsed.data.status === 'Resolved'
+              ? 'resolved'
+              : parsed.data.status === 'Closed'
+                ? 'closed'
+                : 'status_changed',
+          actorUserId: req.user!.id,
+          actorName: req.user!.fullName,
+          actorRole: req.user!.role,
+          severity: cmp.escalationSeverity,
+          note: parsed.data.resolutionNote,
+          previousStatus,
+          nextStatus: parsed.data.status,
+          createdAt: now,
+        });
+      }
+      store.notifications.unshift({
+        id: makeId('not'),
+        userId: cmp.submittedByUserId,
+        title: `Ticket ${cmp.ticketNo} Status: ${cmp.status}`,
+        message: `Your support request "${cmp.subject}" is now marked ${cmp.status}.`,
+        category: 'Support Update',
+        channel: 'in_app',
+        isRead: false,
+        createdAt: now,
+      });
+    }
+    if (parsed.data.priority) cmp.priority = parsed.data.priority;
+    if (parsed.data.assignedToUserId !== undefined) {
+      if (parsed.data.assignedToUserId && parsed.data.assignedToUserId !== req.user!.id) {
+        addAuditLog(
+          req.user!,
+          'SUPPORT_ASSIGNMENT_DENIED',
+          'complaint',
+          `Blocked attempt to reassign ${cmp.ticketNo} to another staff account.`,
+          cmp.id,
+          'denied',
+        );
+        saveStore();
+        res.status(403).json({ error: 'Support queries cannot be reassigned to other staff members.' });
+        return;
+      }
+      cmp.assignedToUserId = req.user!.id;
+      cmp.assignedToName = req.user!.fullName;
+    }
+    if (parsed.data.resolutionNote !== undefined) cmp.resolutionNote = parsed.data.resolutionNote;
+    cmp.updatedAt = now;
+    addAuditLog(req.user!, 'SUPPORT_TICKET_UPDATED', 'complaint', `${cmp.ticketNo} updated (${cmp.status}, ${cmp.priority})`, cmp.id);
+    saveStore();
+    res.json({ ticket: cmp });
+  });
+
+  // ---------------- SUPER ADMIN SUPPORT MONITORING ----------------
+
+  router.get('/admin/support-monitoring', requireAuth, requireRole('super_admin'), (req, res) => {
+    const store = getStore();
+    const roleFilter = String(req.query.role || 'all').trim();
+    const staffFilter = String(req.query.assignedToUserId || 'all').trim();
+    const statusFilter = String(req.query.status || 'all').trim();
+    const categoryFilter = String(req.query.category || 'all').trim();
+    const escalatedOnly = req.query.escalated === 'true';
+    const dateFrom = String(req.query.dateFrom || '').trim();
+    const dateTo = String(req.query.dateTo || '').trim();
+    const q = String(req.query.q || '').trim().toLowerCase();
+
+    let list = [...store.complaints];
+    if (roleFilter !== 'all') list = list.filter((c) => c.submittedByRole === roleFilter);
+    if (staffFilter !== 'all') list = list.filter((c) => c.assignedToUserId === staffFilter);
+    if (statusFilter !== 'all') {
+      if (statusFilter === 'unresolved') list = list.filter((c) => c.status !== 'Resolved' && c.status !== 'Closed');
+      else list = list.filter((c) => c.status === statusFilter);
+    }
+    if (categoryFilter !== 'all') list = list.filter((c) => (c.category || 'General') === categoryFilter);
+    if (escalatedOnly) list = list.filter((c) => Boolean(c.escalated));
+    if (dateFrom) list = list.filter((c) => c.createdAt >= dateFrom);
+    if (dateTo) list = list.filter((c) => c.createdAt.slice(0, 10) <= dateTo);
+    if (q) {
+      list = list.filter(
+        (c) =>
+          c.ticketNo.toLowerCase().includes(q) ||
+          c.subject.toLowerCase().includes(q) ||
+          c.submittedByName.toLowerCase().includes(q) ||
+          (c.assignedToName || '').toLowerCase().includes(q),
+      );
+    }
+
+    const all = store.complaints;
+    const resolvedAll = all.filter((c) => c.status === 'Resolved' || c.status === 'Closed');
+    const responseDeltas = all
+      .filter((c) => c.firstResponseAt)
+      .map((c) => Math.max(0, (new Date(c.firstResponseAt!).getTime() - new Date(c.createdAt).getTime()) / 60000));
+    const avgFirstResponseMinutes =
+      responseDeltas.length > 0
+        ? Math.round(responseDeltas.reduce((s, d) => s + d, 0) / responseDeltas.length)
+        : 0;
+
+    const supportManagers = store.users
+      .filter((u) => u.role === 'support_manager' || u.role === 'super_admin')
+      .map((u) => {
+        const assigned = all.filter((c) => c.assignedToUserId === u.id);
+        const solved = assigned.filter((c) => c.status === 'Resolved' || c.status === 'Closed');
+        return {
+          id: u.id,
+          fullName: u.fullName,
+          role: u.role,
+          assignedCount: assigned.length,
+          resolvedCount: solved.length,
+          escalatedCount: assigned.filter((c) => Boolean(c.escalated)).length,
+        };
+      });
+
+    res.json({
+      metrics: {
+        totalConversations: all.length,
+        unresolvedCount: all.filter((c) => c.status !== 'Resolved' && c.status !== 'Closed').length,
+        escalatedCount: all.filter((c) => Boolean(c.escalated)).length,
+        pendingSuperAdminCount: all.filter(
+          (c) =>
+            canSuperAdminHandleComplaint(c) &&
+            c.status !== 'Resolved' &&
+            c.status !== 'Closed' &&
+            c.escalationStatus !== 'resolved_by_super_admin',
+        ).length,
+        resolvedCount: resolvedAll.length,
+        resolutionRatePct: all.length > 0 ? Math.round((resolvedAll.length / all.length) * 100) : 0,
+        avgFirstResponseMinutes,
+        workerCount: all.filter((c) => c.submittedByRole === 'worker').length,
+        employerCount: all.filter((c) => c.submittedByRole === 'employer').length,
+      },
+      staffPerformance: supportManagers,
+      conversations: list.map((c) => ({
+        id: c.id,
+        ticketNo: c.ticketNo,
+        subject: c.subject,
+        category: c.category || 'General',
+        submittedByUserId: c.submittedByUserId,
+        submittedByName: c.submittedByName,
+        submittedByRole: c.submittedByRole,
+        assignedToUserId: c.assignedToUserId,
+        assignedToName: c.assignedToName || 'Unassigned',
+        status: c.status,
+        priority: c.priority,
+        escalated: Boolean(c.escalated),
+        escalationSeverity: c.escalationSeverity,
+        escalationStatus: c.escalationStatus || 'none',
+        escalationNote: c.escalationNote,
+        escalatedByName: c.escalatedByName,
+        escalatedAt: c.escalatedAt,
+        handledByName: c.handledByName,
+        handledByRole: c.handledByRole,
+        canSuperAdminHandle: canSuperAdminHandleComplaint(c),
+        messageCount: (c.messages || []).length,
+        internalNoteCount: (c.messages || []).filter((m) => m.isInternal).length,
+        firstResponseAt: c.firstResponseAt,
+        resolvedAt: c.resolvedAt,
+        createdAt: c.createdAt,
+        updatedAt: c.updatedAt,
+      })),
+    });
+  });
+
+  // Viewing a private support conversation as Super Admin is ALWAYS audit logged.
+  router.get('/admin/support-monitoring/:id', requireAuth, requireRole('super_admin'), (req: AuthedRequest, res) => {
+    const store = getStore();
+    const cmp = store.complaints.find((c) => c.id === req.params.id);
+    if (!cmp) {
+      res.status(404).json({ error: 'Conversation not found.' });
+      return;
+    }
+    addAuditLog(
+      req.user!,
+      'SUPPORT_CONVERSATION_VIEWED',
+      'complaint',
+      `Super Admin inspected conversation ${cmp.ticketNo} (${cmp.submittedByName})`,
+      cmp.id,
+    );
+    saveStore();
+
+    const submitter = store.users.find((u) => u.id === cmp.submittedByUserId);
+    res.json({
+      conversation: cmp,
+      canSuperAdminHandle: canSuperAdminHandleComplaint(cmp),
+      submitterAccount: submitter
+        ? {
+            id: submitter.id,
+            fullName: submitter.fullName,
+            email: submitter.email,
+            mobile: submitter.mobile,
+            role: submitter.role,
+            accountStatus: submitter.accountStatus,
+          }
+        : null,
+    });
+  });
+
+  // Super Admin reply ONLY for high-severity or explicitly escalated complaints
+  router.post('/admin/support-monitoring/:id/messages', requireAuth, requireRole('super_admin'), (req: AuthedRequest, res) => {
+    const schema = z.object({
+      body: z.string().trim().min(1).max(2500),
+      isInternal: z.boolean().optional(),
+      isInfoRequest: z.boolean().optional(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Enter a message before sending.' });
+      return;
+    }
+    const store = getStore();
+    const cmp = store.complaints.find((c) => c.id === req.params.id);
+    if (!cmp) {
+      res.status(404).json({ error: 'Conversation not found.' });
+      return;
+    }
+    if (!canSuperAdminHandleComplaint(cmp)) {
+      addAuditLog(
+        req.user!,
+        'SUPER_ADMIN_NON_ESCALATED_REPLY_DENIED',
+        'complaint',
+        `Blocked Super Admin reply on non-escalated normal ticket ${cmp.ticketNo} (${cmp.priority}).`,
+        cmp.id,
+        'denied',
+      );
+      saveStore();
+      res.status(403).json({
+        error: 'Super Admin can only reply to high-severity issues or complaints specifically escalated by the Support Manager.',
+      });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const isInternal = Boolean(parsed.data.isInternal);
+    const isInfoRequest = !isInternal && Boolean(parsed.data.isInfoRequest);
+    const previousStatus = cmp.status;
+    if (!Array.isArray(cmp.messages)) cmp.messages = [];
+    if (!Array.isArray(cmp.escalationHistory)) cmp.escalationHistory = [];
+
+    const msg: SupportMessage = {
+      id: makeId('smsg'),
+      complaintId: cmp.id,
+      senderId: req.user!.id,
+      senderName: req.user!.fullName,
+      senderRole: 'super_admin',
+      body: parsed.data.body,
+      isInternal,
+      isInfoRequest,
+      attachments: [],
+      createdAt: now,
+    };
+    cmp.messages.push(msg);
+
+    cmp.handledByUserId = req.user!.id;
+    cmp.handledByName = req.user!.fullName;
+    cmp.handledByRole = 'super_admin';
+    if (cmp.escalationStatus !== 'resolved_by_super_admin') {
+      cmp.escalationStatus = 'under_investigation';
+    }
+
+    if (!isInternal) {
+      if (!cmp.firstResponseAt) cmp.firstResponseAt = now;
+      if (isInfoRequest) cmp.status = 'Awaiting User';
+      else if (cmp.status === 'New' || cmp.status === 'Open' || cmp.status === 'Pending' || cmp.status === 'Assigned') {
+        cmp.status = 'In Progress';
+      }
+      store.notifications.unshift({
+        id: makeId('not'),
+        userId: cmp.submittedByUserId,
+        title: `Super Admin Update (${cmp.ticketNo})`,
+        message: parsed.data.body.slice(0, 140),
+        category: 'Support Escalation',
+        channel: 'in_app',
+        isRead: false,
+        createdAt: now,
+      });
+    }
+
+    // Notify originating Support Manager so they can track escalation progress
+    const notifyStaffId = cmp.escalatedByUserId || cmp.assignedToUserId;
+    if (notifyStaffId) {
+      store.notifications.unshift({
+        id: makeId('not'),
+        userId: notifyStaffId,
+        title: `Super Admin responded on ${cmp.ticketNo}`,
+        message: `${req.user!.fullName} added a${isInternal ? 'n internal note' : ' reply'} on this escalated issue.`,
+        category: 'Support Escalation',
+        channel: 'in_app',
+        isRead: false,
+        createdAt: now,
+      });
+    }
+
+    cmp.escalationHistory.unshift({
+      id: makeId('esc'),
+      action: 'reply',
+      actorUserId: req.user!.id,
+      actorName: req.user!.fullName,
+      actorRole: 'super_admin',
+      severity: cmp.escalationSeverity || (cmp.priority === 'High' ? 'High' : undefined),
+      note: isInternal ? `[Internal Note] ${parsed.data.body.slice(0, 200)}` : parsed.data.body.slice(0, 200),
+      previousStatus,
+      nextStatus: cmp.status,
+      createdAt: now,
+    });
+    cmp.updatedAt = now;
+
+    addAuditLog(
+      req.user!,
+      isInternal ? 'SUPER_ADMIN_INTERNAL_NOTE_ADDED' : 'SUPER_ADMIN_ESCALATION_REPLY',
+      'complaint',
+      `Super Admin ${isInternal ? 'added internal note' : 'replied'} on ${cmp.ticketNo} (severity: ${cmp.escalationSeverity || cmp.priority}).`,
+      cmp.id,
+    );
+    saveStore();
+    res.status(201).json({ conversation: cmp, message: msg, canSuperAdminHandle: true });
+  });
+
+  // Super Admin investigate / manage / resolve / close ONLY for high-severity or escalated complaints
+  router.patch('/admin/support-monitoring/:id', requireAuth, requireRole('super_admin'), (req: AuthedRequest, res) => {
+    if (req.body && req.body.assignedToUserId !== undefined) {
+      addAuditLog(
+        req.user!,
+        'SUPER_ADMIN_ASSIGNMENT_DENIED',
+        'complaint',
+        `Blocked attempt to reassign ticket ${req.params.id}.`,
+        String(req.params.id),
+        'denied',
+      );
+      saveStore();
+      res.status(403).json({ error: 'Support tickets cannot be reassigned to other staff members.' });
+      return;
+    }
+
+    const schema = z.object({
+      status: z.enum(['In Progress', 'Awaiting User', 'Resolved', 'Closed']).optional(),
+      resolutionNote: z.string().trim().max(1200).optional(),
+      escalationSeverity: z.enum(['High', 'Critical']).optional(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid escalation status update.' });
+      return;
+    }
+    const store = getStore();
+    const cmp = store.complaints.find((c) => c.id === req.params.id);
+    if (!cmp) {
+      res.status(404).json({ error: 'Conversation not found.' });
+      return;
+    }
+    if (!canSuperAdminHandleComplaint(cmp)) {
+      addAuditLog(
+        req.user!,
+        'SUPER_ADMIN_NON_ESCALATED_UPDATE_DENIED',
+        'complaint',
+        `Blocked Super Admin modification on non-escalated normal ticket ${cmp.ticketNo} (${cmp.priority}).`,
+        cmp.id,
+        'denied',
+      );
+      saveStore();
+      res.status(403).json({
+        error: 'Super Admin can only manage, resolve, or close high-severity or specifically escalated support conversations.',
+      });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const previousStatus = cmp.status;
+    if (!Array.isArray(cmp.escalationHistory)) cmp.escalationHistory = [];
+
+    cmp.handledByUserId = req.user!.id;
+    cmp.handledByName = req.user!.fullName;
+    cmp.handledByRole = 'super_admin';
+
+    if (parsed.data.escalationSeverity) {
+      cmp.escalationSeverity = parsed.data.escalationSeverity;
+    }
+    if (parsed.data.resolutionNote !== undefined) {
+      cmp.resolutionNote = parsed.data.resolutionNote;
+    }
+    if (parsed.data.status) {
+      cmp.status = parsed.data.status;
+      if (parsed.data.status === 'Resolved') {
+        if (!cmp.resolvedAt) cmp.resolvedAt = now;
+        cmp.escalationStatus = 'resolved_by_super_admin';
+      } else if (parsed.data.status === 'Closed') {
+        if (!cmp.closedAt) cmp.closedAt = now;
+        if (!cmp.resolvedAt) cmp.resolvedAt = now;
+        cmp.escalationStatus = 'resolved_by_super_admin';
+      } else {
+        cmp.escalationStatus = 'under_investigation';
+      }
+      store.notifications.unshift({
+        id: makeId('not'),
+        userId: cmp.submittedByUserId,
+        title: `Escalated Ticket ${cmp.ticketNo}: ${cmp.status}`,
+        message: parsed.data.resolutionNote
+          ? `Super Admin marked your complaint ${cmp.status}: ${parsed.data.resolutionNote.slice(0, 140)}`
+          : `Super Admin updated your complaint status to ${cmp.status}.`,
+        category: 'Support Escalation',
+        channel: 'in_app',
+        isRead: false,
+        createdAt: now,
+      });
+      const notifyStaffId = cmp.escalatedByUserId || cmp.assignedToUserId;
+      if (notifyStaffId) {
+        store.notifications.unshift({
+          id: makeId('not'),
+          userId: notifyStaffId,
+          title: `${cmp.ticketNo} ${cmp.status === 'Resolved' || cmp.status === 'Closed' ? 'Resolved' : 'Updated'} by Super Admin`,
+          message: `Status changed from ${previousStatus} to ${cmp.status}.`,
+          category: 'Support Escalation',
+          channel: 'in_app',
+          isRead: false,
+          createdAt: now,
+        });
+      }
+    } else if (cmp.escalationStatus === 'pending_super_admin' || cmp.escalationStatus === 'none') {
+      cmp.escalationStatus = 'under_investigation';
+    }
+
+    cmp.escalationHistory.unshift({
+      id: makeId('esc'),
+      action:
+        parsed.data.status === 'Resolved'
+          ? 'resolved'
+          : parsed.data.status === 'Closed'
+            ? 'closed'
+            : previousStatus !== cmp.status
+              ? 'status_changed'
+              : 'investigation_started',
+      actorUserId: req.user!.id,
+      actorName: req.user!.fullName,
+      actorRole: 'super_admin',
+      severity: cmp.escalationSeverity || (cmp.priority === 'High' ? 'High' : undefined),
+      note: parsed.data.resolutionNote,
+      previousStatus,
+      nextStatus: cmp.status,
+      createdAt: now,
+    });
+    cmp.updatedAt = now;
+
+    const auditAction =
+      parsed.data.status === 'Resolved'
+        ? 'SUPER_ADMIN_ESCALATION_RESOLVED'
+        : parsed.data.status === 'Closed'
+          ? 'SUPER_ADMIN_ESCALATION_CLOSED'
+          : 'SUPER_ADMIN_ESCALATION_UPDATED';
+    addAuditLog(
+      req.user!,
+      auditAction,
+      'complaint',
+      `Super Admin updated ${cmp.ticketNo} (${previousStatus} → ${cmp.status}). ${parsed.data.resolutionNote || ''}`.trim(),
+      cmp.id,
+    );
+    saveStore();
+    res.json({ conversation: cmp, canSuperAdminHandle: true });
   });
 
   return router;

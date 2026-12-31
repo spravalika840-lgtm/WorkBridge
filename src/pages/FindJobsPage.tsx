@@ -11,6 +11,13 @@ import {
 } from '../components/ui/Primitives.tsx';
 import { useAuth } from '../context/AuthContext.tsx';
 import { useLanguage } from '../context/LanguageContext.tsx';
+import { useJobTranslations } from '../hooks/useJobTranslations.ts';
+import { useDynText, type TranslateMode } from '../lib/dynamicTranslator.tsx';
+
+function LocalizedOption({ value, text, mode }: { value: string; text: string; mode: TranslateMode }) {
+  const localized = useDynText(text, mode);
+  return <option value={value}>{localized}</option>;
+}
 
 export function FindJobsPage() {
   const [params] = useSearchParams();
@@ -23,6 +30,12 @@ export function FindJobsPage() {
   const [appliedIds, setAppliedIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState<{ msg: string; type: 'success' | 'error' | 'info' } | null>(null);
+  const {
+    translating: jobsTranslating,
+    translateError: jobsTranslateError,
+    getTranslated,
+    retryTranslate,
+  } = useJobTranslations(jobs);
 
   const [q, setQ] = useState(params.get('q') || '');
   const [categoryId, setCategoryId] = useState(params.get('category') || 'all');
@@ -174,9 +187,7 @@ export function FindJobsPage() {
               >
                 <option value="all">{t('jobs.allCategories')}</option>
                 {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
+                  <LocalizedOption key={c.id} value={c.id} text={c.name} mode="text" />
                 ))}
               </select>
             </div>
@@ -191,11 +202,9 @@ export function FindJobsPage() {
                 className="w-full rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-sm"
               >
                 <option value="all">{t('findJobs.allLocations')}</option>
-                <option value="Bengaluru">Bengaluru</option>
-                <option value="Hyderabad">Hyderabad</option>
-                <option value="Mumbai">Mumbai</option>
-                <option value="Pune">Pune</option>
-                <option value="Chennai">Chennai</option>
+                {['Bengaluru', 'Hyderabad', 'Mumbai', 'Pune', 'Chennai'].map((cityName) => (
+                  <LocalizedOption key={cityName} value={cityName} text={cityName} mode="name" />
+                ))}
               </select>
             </div>
 
@@ -272,6 +281,23 @@ export function FindJobsPage() {
             <span className="text-xs">{t('findJobs.demoNote')}</span>
           </div>
 
+          {(jobsTranslating || jobsTranslateError) && (
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-[#E5E7EB] bg-white px-3.5 py-2 text-xs text-[#374151]">
+              <span>
+                {jobsTranslating ? t('jobCard.translating') : `${t('jobCard.translateError')} ${jobsTranslateError}`}
+              </span>
+              {jobsTranslateError && (
+                <button
+                  type="button"
+                  onClick={retryTranslate}
+                  className="font-semibold text-[#080B55] underline shrink-0"
+                >
+                  {t('jobCard.retryTranslate')}
+                </button>
+              )}
+            </div>
+          )}
+
           {loading ? (
             <LoadingRows count={4} />
           ) : jobs.length === 0 ? (
@@ -287,6 +313,7 @@ export function FindJobsPage() {
                 <JobCard
                   key={job.id}
                   job={job}
+                  translated={getTranslated(job)}
                   applied={appliedIds.includes(job.id)}
                   onView={(j) => navigate(`/jobs/${j.id}`)}
                   onApply={handleApply}

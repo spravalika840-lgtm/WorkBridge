@@ -42,10 +42,13 @@ import {
   StatusLabel,
 } from '../../components/ui/Primitives.tsx';
 import { JobVoiceExplainer } from '../../components/JobVoiceExplainer.tsx';
+import { SupportChatPanel } from '../../components/SupportChatPanel.tsx';
 import { LanguageSelect } from '../../components/ui/SessionControls.tsx';
 import { apiFetch, formatDate, formatINR } from '../../lib/api.ts';
 import { useAuth } from '../../context/AuthContext.tsx';
 import { useLanguage } from '../../context/LanguageContext.tsx';
+import { useJobTranslations } from '../../hooks/useJobTranslations.ts';
+import { DynText, useDynText } from '../../lib/dynamicTranslator.tsx';
 
 interface WorkerDashboardData {
   stats: {
@@ -70,6 +73,7 @@ interface WorkerDashboardData {
 export function WorkerPortal() {
   const { user, refreshUser } = useAuth();
   const { t } = useLanguage();
+  const localizedUserName = useDynText(user?.fullName || '', 'name');
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
@@ -99,6 +103,15 @@ export function WorkerPortal() {
   const [locsInput, setLocsInput] = useState('');
   const [docForm, setDocForm] = useState({ docType: 'Government ID Proof', docNumber: '', fileName: '' });
   const [complaintForm, setComplaintForm] = useState({ subject: '', description: '', priority: 'Medium' });
+
+  const jobsForTranslation = React.useMemo(() => {
+    const byId = new Map<string, JobPosting>();
+    for (const j of dash?.recommendedJobs || []) byId.set(j.id, j);
+    for (const j of allJobs) byId.set(j.id, j);
+    for (const j of savedJobs) byId.set(j.id, j);
+    return Array.from(byId.values());
+  }, [dash?.recommendedJobs, allJobs, savedJobs]);
+  const { getTranslated } = useJobTranslations(jobsForTranslation);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -355,7 +368,7 @@ export function WorkerPortal() {
                 <div className="rounded-2xl bg-[#080B55] text-white p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
                   <div>
                     <h2 className="font-display text-2xl font-bold">
-                      {t('portal.welcome', { name: user?.fullName || '' })}
+                      {t('portal.welcome', { name: localizedUserName || user?.fullName || '' })}
                     </h2>
                     <p className="text-sm text-white/75 mt-1">
                       {t('wp.verificationStatus')} <strong className="text-[#FFC928] capitalize">{profile?.verificationStatus}</strong> · {t('wp.profileCompletion')} <strong className="text-[#FFC928] tabular-nums">{dash.profileCompletion}%</strong>
@@ -398,6 +411,7 @@ export function WorkerPortal() {
                         <JobCard
                           key={job.id}
                           job={job}
+                          translated={getTranslated(job)}
                           compact
                           applied={appliedJobIds.has(job.id)}
                           onView={(j) => navigate(`/jobs/${j.id}`)}
@@ -416,7 +430,7 @@ export function WorkerPortal() {
                         {dash.recentApplications.map((a) => (
                           <li key={a.id} className="py-3 flex items-center justify-between gap-3 text-sm">
                             <div className="min-w-0">
-                              <p className="font-semibold text-[#0F172A] truncate">{a.job?.title || 'Job'}</p>
+                              <p className="font-semibold text-[#0F172A] truncate"><DynText text={a.job?.title || 'Job'} /></p>
                               <p className="text-xs text-[#6B7280]">{t('wp.appliedOn')} {formatDate(a.appliedAt)}</p>
                             </div>
                             <StatusLabel status={a.status} />
@@ -736,6 +750,7 @@ export function WorkerPortal() {
                       <JobCard
                         key={job.id}
                         job={job}
+                        translated={getTranslated(job)}
                         applied={appliedJobIds.has(job.id)}
                         onView={(j) => navigate(`/jobs/${j.id}`)}
                         onApply={handleApply}
@@ -763,8 +778,8 @@ export function WorkerPortal() {
                   <tbody className="divide-y divide-[#E5E7EB]">
                     {applications.map((a) => (
                       <tr key={a.id} className="hover:bg-[#F9FAFB]">
-                        <td className="px-4 py-3 font-semibold text-[#0F172A]">{a.job?.title}</td>
-                        <td className="px-4 py-3 text-[#4B5563]">{a.job?.employerName}</td>
+                        <td className="px-4 py-3 font-semibold text-[#0F172A]"><DynText text={a.job?.title} /></td>
+                        <td className="px-4 py-3 text-[#4B5563]"><DynText text={a.job?.employerName} mode="name" /></td>
                         <td className="px-4 py-3 font-mono tabular-nums">{formatINR(a.job?.dailyWage || 0)}{t('jobs.perDay')}</td>
                         <td className="px-4 py-3 text-xs text-[#6B7280]">{formatDate(a.appliedAt)}</td>
                         <td className="px-4 py-3"><StatusLabel status={a.status} /></td>
@@ -817,6 +832,7 @@ export function WorkerPortal() {
                     <JobCard
                       key={job.id}
                       job={job}
+                      translated={getTranslated(job)}
                       applied={appliedJobIds.has(job.id)}
                       onView={(j) => navigate(`/jobs/${j.id}`)}
                       onApply={handleApply}
@@ -843,12 +859,12 @@ export function WorkerPortal() {
                       <div className="space-y-1">
                         <div className="flex items-center gap-3">
                           <h3 className="font-display text-lg font-bold text-[#080B55]">
-                            {item.job?.title}
+                            <DynText text={item.job?.title} />
                           </h3>
                           <StatusLabel status={item.status} />
                         </div>
                         <p className="text-sm text-[#4B5563]">
-                          {item.job?.employerName} · {item.job?.locationLabel}
+                          <DynText text={item.job?.employerName} mode="name" /> · <DynText text={item.job?.locationLabel} mode="mixed" />
                         </p>
                         <p className="text-xs text-[#6B7280] tabular-nums">
                           {formatDate(item.job?.startDate || '')} – {formatDate(item.job?.endDate || '')} · {formatINR(item.job?.dailyWage || 0)}{t('jobs.perDay')}
@@ -903,7 +919,7 @@ export function WorkerPortal() {
                     {attendance.map((r) => (
                       <tr key={r.id}>
                         <td className="px-4 py-3 font-mono text-xs tabular-nums">{r.workDate}</td>
-                        <td className="px-4 py-3 font-medium text-[#0F172A]">{r.jobTitle}</td>
+                        <td className="px-4 py-3 font-medium text-[#0F172A]"><DynText text={r.jobTitle} /></td>
                         <td className="px-4 py-3 font-mono text-xs tabular-nums">{r.checkIn || '—'}</td>
                         <td className="px-4 py-3 font-mono text-xs tabular-nums">{r.checkOut || '—'}</td>
                         <td className="px-4 py-3 font-mono text-xs tabular-nums">{r.hoursWorked} hrs</td>
@@ -938,7 +954,7 @@ export function WorkerPortal() {
                     <tbody className="divide-y divide-[#E5E7EB]">
                       {wages.map((w) => (
                         <tr key={w.id}>
-                          <td className="px-4 py-3 font-medium text-[#0F172A]">{w.jobTitle}</td>
+                          <td className="px-4 py-3 font-medium text-[#0F172A]"><DynText text={w.jobTitle} /></td>
                           <td className="px-4 py-3 text-right font-mono tabular-nums">{formatINR(w.dailyWage)}</td>
                           <td className="px-4 py-3 text-right font-mono tabular-nums">{w.approvedDays}</td>
                           <td className="px-4 py-3 text-right font-mono tabular-nums">{formatINR(w.adjustmentAmount)}</td>
@@ -970,8 +986,8 @@ export function WorkerPortal() {
                       {payments.map((p) => (
                         <tr key={p.id}>
                           <td className="px-4 py-3 font-mono text-xs">{p.receiptNo}</td>
-                          <td className="px-4 py-3">{p.employerName}</td>
-                          <td className="px-4 py-3 text-xs">{p.paymentMethod}</td>
+                          <td className="px-4 py-3"><DynText text={p.employerName} mode="name" /></td>
+                          <td className="px-4 py-3 text-xs"><DynText text={p.paymentMethod} /></td>
                           <td className="px-4 py-3 text-xs text-[#6B7280]">{formatDate(p.recordedAt)}</td>
                           <td className="px-4 py-3 text-right font-mono font-semibold text-[#16A34A] tabular-nums">
                             {formatINR(p.amount)}
@@ -1003,12 +1019,12 @@ export function WorkerPortal() {
                     <div key={n.id} className="p-5 flex items-start justify-between gap-4">
                       <div>
                         <p className="text-xs font-medium text-[#17165F]">
-                          {n.category} · {formatDate(n.createdAt)}
+                          <DynText text={n.category} /> · {formatDate(n.createdAt)}
                         </p>
                         <h3 className={`text-sm mt-0.5 ${n.isRead ? 'font-medium text-[#374151]' : 'font-bold text-[#080B55]'}`}>
-                          {n.title}
+                          <DynText text={n.title} mode="mixed" />
                         </h3>
-                        <p className="text-xs text-[#6B7280] mt-1">{n.message}</p>
+                        <p className="text-xs text-[#6B7280] mt-1"><DynText text={n.message} mode="mixed" /></p>
                       </div>
                       {!n.isRead && (
                         <button
@@ -1027,63 +1043,7 @@ export function WorkerPortal() {
 
             {/* SUPPORT */}
             {section === 'support' && (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <form
-                  onSubmit={handleSubmitComplaint}
-                  className="lg:col-span-5 rounded-xl bg-white border border-[#E5E7EB] p-6 space-y-4"
-                >
-                  <h2 className="font-display text-base font-bold text-[#080B55]">{t('wp.submitComplaintTitle')}</h2>
-                  <input
-                    type="text"
-                    required
-                    placeholder={t('wp.subjectPlaceholder')}
-                    value={complaintForm.subject}
-                    onChange={(e) => setComplaintForm({ ...complaintForm, subject: e.target.value })}
-                    className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
-                  />
-                  <select
-                    value={complaintForm.priority}
-                    onChange={(e) => setComplaintForm({ ...complaintForm, priority: e.target.value })}
-                    className="w-full rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-sm"
-                  >
-                    <option value="Low">{t('wp.priorityLow')}</option>
-                    <option value="Medium">{t('wp.priorityMedium')}</option>
-                    <option value="High">{t('wp.priorityHigh')}</option>
-                  </select>
-                  <textarea
-                    rows={4}
-                    required
-                    placeholder={t('wp.complaintDescPlaceholder')}
-                    value={complaintForm.description}
-                    onChange={(e) => setComplaintForm({ ...complaintForm, description: e.target.value })}
-                    className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
-                  />
-                  <button
-                    type="submit"
-                    className="w-full rounded-lg bg-[#FFC928] py-2.5 text-sm font-bold text-[#080B55] hover:bg-[#F0B810]"
-                  >
-                    {t('wp.submitTicket')}
-                  </button>
-                </form>
-                <div className="lg:col-span-7 rounded-xl bg-white border border-[#E5E7EB] divide-y divide-[#E5E7EB]">
-                  {complaints.map((c) => (
-                    <div key={c.id} className="p-5 space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-xs text-[#6B7280]">{c.ticketNo}</span>
-                        <StatusLabel status={c.status} />
-                      </div>
-                      <h3 className="text-sm font-bold text-[#0F172A]">{c.subject}</h3>
-                      <p className="text-xs text-[#4B5563]">{c.description}</p>
-                      {c.resolutionNote && (
-                        <p className="text-xs text-[#16A34A] pt-1">{t('wp.resolution')} {c.resolutionNote}</p>
-                      )}
-                    </div>
-                  ))}
-                  {complaints.length === 0 && (
-                    <p className="p-8 text-center text-sm text-[#6B7280]">{t('wp.noTickets')}</p>
-                  )}
-                </div>
-              </div>
+              <SupportChatPanel role="worker" onUpdated={loadAll} />
             )}
 
             {/* SETTINGS */}

@@ -12,6 +12,7 @@ import type {
   JobApplication,
   JobCategory,
   JobPosting,
+  LanguageCode,
   ModuleKey,
   NotificationItem,
   NotificationTemplate,
@@ -21,12 +22,14 @@ import type {
   RoleDefinition,
   RoleSlug,
   SystemSettings,
+  TranslatedJobFields,
   UrgentRecruitmentRequest,
   UserRecord,
   VerificationHistoryItem,
   WageRecord,
   WorkerProfile,
 } from '../shared/types.ts';
+import { seedDemoData } from './seedDemo.ts';
 
 export interface StoredUser extends UserRecord {
   passwordHash: string;
@@ -54,6 +57,8 @@ export interface DatabaseState {
   contactMessages: ContactMessage[];
   settings: SystemSettings;
   adminClaimed: boolean;
+  jobTranslations?: Record<string, Partial<Record<LanguageCode, TranslatedJobFields & { hash: string }>>>;
+  textTranslations?: Partial<Record<LanguageCode, Record<string, string>>>;
 }
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
@@ -192,19 +197,17 @@ function buildInitialRoles(): RoleDefinition[] {
       id: 'role_admin',
       slug: 'admin',
       name: 'Admin',
-      description: 'Day-to-day operational management of workers, employers, jobs, applications, attendance, wages, and reports.',
+      description: 'Day-to-day operational management of workers, job categories, applications, attendance, wages, reports, and read-only activity monitoring.',
       isAdminRole: true,
       permissions: {
         dashboard: ['view'],
-        workers: ['view', 'edit', 'approve', 'reject', 'export'],
-        employers: ['view', 'edit', 'approve', 'reject', 'export'],
-        verifications: ['view', 'approve', 'reject'],
+        workers: ['view', 'edit', 'export'],
+        employers: ['view', 'export'],
         categories: ['view', 'create', 'edit'],
-        jobs: ['view', 'edit', 'approve', 'reject', 'delete'],
+        jobs: ['view', 'edit', 'delete'],
         applications: ['view', 'edit', 'export'],
         recruitment: ['view', 'edit', 'export'],
         attendance_wages: ['view', 'edit', 'export'],
-        complaints: ['view', 'edit'],
         notifications: ['view', 'create'],
         reports: ['view', 'export'],
       },
@@ -213,12 +216,13 @@ function buildInitialRoles(): RoleDefinition[] {
       id: 'role_verification_manager',
       slug: 'verification_manager',
       name: 'Verification Manager',
-      description: 'Reviews worker identity records, employer business documents, checklists, approvals, and rejections.',
+      description: 'Exclusively approves, rejects, revokes, and restores Employer access and verifies Employer job postings.',
       isAdminRole: true,
       permissions: {
         dashboard: ['view'],
         workers: ['view'],
-        employers: ['view'],
+        employers: ['view', 'approve', 'reject'],
+        jobs: ['view', 'approve', 'reject'],
         verifications: ['view', 'approve', 'reject'],
         notifications: ['view'],
       },
@@ -792,6 +796,40 @@ function buildSeedState(): DatabaseState {
       postedAt: '2026-12-21T13:20:00.000Z',
       isDemoData: true,
     },
+    {
+      id: 'job_107',
+      employerUserId: 'usr_employer_3',
+      employerName: 'Shree Logistics Hub (Demo)',
+      employerVerified: false,
+      categoryId: 'cat_factory',
+      categoryName: 'Factory Workers',
+      title: 'Night Shift Packaging & Pallet Helpers',
+      description: 'Looking for dependable night-shift helpers to label cartons, wrap pallets, and assist loading bays.',
+      vacancies: 15,
+      dailyWage: 780,
+      paymentFrequency: 'Weekly',
+      locationLabel: 'Electronic City Phase 2, Bengaluru',
+      city: 'Bengaluru',
+      state: 'Karnataka',
+      distanceKm: 8,
+      startDate: '2027-01-04',
+      endDate: '2027-02-04',
+      workingHours: '8:00 PM – 4:30 AM',
+      requiredSkills: ['Packing', 'Labeling', 'Heavy Lifting'],
+      experienceRequired: '0–1 Year',
+      foodProvided: true,
+      accommodationProvided: false,
+      instructions: 'Bring government ID card for gate pass.',
+      applicationDeadline: '2027-01-03',
+      jobType: 'Shift-Based',
+      isUrgent: false,
+      isBulk: true,
+      status: 'pending_verification',
+      postedAt: '2026-12-28T08:00:00.000Z',
+      submittedForVerificationAt: '2026-12-28T08:00:00.000Z',
+      contactInfo: 'Karan Patel · +91 9712098765',
+      isDemoData: true,
+    },
   ];
 
   const applications: JobApplication[] = [
@@ -1192,7 +1230,7 @@ function buildSeedState(): DatabaseState {
     supportEmail: 'support@workbridge.in',
     supportPhone: '+91 80 4560 7890',
     officeAddress: 'MG Road Business Centre, Bengaluru, Karnataka 560001',
-    requireJobApproval: false,
+    requireJobApproval: true,
     otpDemoMode: true,
     emailAlertsEnabled: false,
     smsAlertsEnabled: false,
@@ -1229,18 +1267,165 @@ function buildSeedState(): DatabaseState {
 
 let cachedState: DatabaseState | null = null;
 
+function normalizeStore(state: DatabaseState): void {
+  if (!Array.isArray(state.complaints)) state.complaints = [];
+  for (const cmp of state.complaints) {
+    if (!cmp.category) {
+      cmp.category = cmp.subject.toLowerCase().includes('verif')
+        ? 'Verification'
+        : cmp.subject.toLowerCase().includes('wage') || cmp.subject.toLowerCase().includes('overtime')
+          ? 'Wage / Payment'
+          : 'General';
+    }
+    if (!Array.isArray(cmp.messages) || cmp.messages.length === 0) {
+      cmp.messages = [
+        {
+          id: `msg_init_${cmp.id}`,
+          complaintId: cmp.id,
+          senderId: cmp.submittedByUserId,
+          senderName: cmp.submittedByName,
+          senderRole: cmp.submittedByRole,
+          body: cmp.description,
+          isInternal: false,
+          attachments: cmp.attachments || [],
+          createdAt: cmp.createdAt,
+        },
+      ];
+      if (cmp.resolutionNote) {
+        cmp.messages.push({
+          id: `msg_res_${cmp.id}`,
+          complaintId: cmp.id,
+          senderId: cmp.assignedToUserId || 'system',
+          senderName: cmp.assignedToName || 'WorkBridge Support',
+          senderRole: 'support_manager',
+          body: cmp.resolutionNote,
+          isInternal: false,
+          createdAt: cmp.updatedAt,
+        });
+        if (!cmp.firstResponseAt) cmp.firstResponseAt = cmp.updatedAt;
+      }
+    }
+    if (!Array.isArray(cmp.escalationHistory)) cmp.escalationHistory = [];
+    if (cmp.escalated) {
+      if (!cmp.escalationSeverity) cmp.escalationSeverity = 'High';
+      if (!cmp.escalationStatus || cmp.escalationStatus === 'none') {
+        cmp.escalationStatus =
+          cmp.status === 'Resolved' || cmp.status === 'Closed'
+            ? 'resolved_by_super_admin'
+            : 'pending_super_admin';
+      }
+      if (!cmp.escalatedAt) cmp.escalatedAt = cmp.updatedAt;
+      if (!cmp.escalatedByName) cmp.escalatedByName = cmp.assignedToName || 'Support Manager';
+      if (cmp.escalationHistory.length === 0) {
+        cmp.escalationHistory.push({
+          id: `esc_init_${cmp.id}`,
+          action: 'escalated',
+          actorUserId: cmp.escalatedByUserId || cmp.assignedToUserId || 'usr_demo_support_mgr',
+          actorName: cmp.escalatedByName,
+          actorRole: 'support_manager',
+          severity: cmp.escalationSeverity,
+          reason: cmp.escalationNote || 'Escalated to Super Admin for exception handling.',
+          previousStatus: cmp.status,
+          nextStatus: cmp.status,
+          createdAt: cmp.escalatedAt,
+        });
+      }
+    } else if (!cmp.escalationStatus) {
+      cmp.escalationStatus = 'none';
+    }
+  }
+
+  // Enforce strict Role Authority Matrix on loaded stores
+  const adminRole = state.roles?.find((r) => r.slug === 'admin');
+  if (adminRole) {
+    delete adminRole.permissions.verifications;
+    delete adminRole.permissions.complaints;
+    if (adminRole.permissions.employers) {
+      adminRole.permissions.employers = adminRole.permissions.employers.filter(
+        (a) => a === 'view' || a === 'export',
+      );
+    }
+    if (adminRole.permissions.jobs) {
+      adminRole.permissions.jobs = adminRole.permissions.jobs.filter(
+        (a) => a !== 'approve' && a !== 'reject',
+      );
+    }
+    if (adminRole.permissions.workers) {
+      adminRole.permissions.workers = adminRole.permissions.workers.filter(
+        (a) => a !== 'approve' && a !== 'reject',
+      );
+    }
+  }
+
+  const vmRole = state.roles?.find((r) => r.slug === 'verification_manager');
+  if (vmRole) {
+    vmRole.permissions.jobs = ['view', 'approve', 'reject'];
+    vmRole.permissions.employers = ['view', 'approve', 'reject'];
+    vmRole.permissions.verifications = ['view', 'approve', 'reject'];
+    delete vmRole.permissions.complaints;
+  }
+
+  const saRole = state.roles?.find((r) => r.slug === 'super_admin');
+  if (saRole) {
+    // Super Admin monitors support read-only via /admin/support-monitoring; never mutates support or verifies employers/jobs.
+    saRole.permissions.complaints = ['view'];
+    saRole.permissions.verifications = [];
+    if (saRole.permissions.employers) {
+      saRole.permissions.employers = saRole.permissions.employers.filter(
+        (a) => a === 'view' || a === 'export',
+      );
+    }
+    if (saRole.permissions.jobs) {
+      saRole.permissions.jobs = saRole.permissions.jobs.filter(
+        (a) => a !== 'approve' && a !== 'reject',
+      );
+    }
+  }
+
+  // Ensure requireJobApproval defaults to true so new employer jobs enter verification queue
+  if (state.settings && typeof state.settings.requireJobApproval !== 'boolean') {
+    state.settings.requireJobApproval = true;
+  }
+}
+
+export function sanitizeComplaintForUser(cmp: ComplaintItem): ComplaintItem {
+  return {
+    ...cmp,
+    messages: (cmp.messages || []).filter((m) => !m.isInternal),
+  };
+}
+
+/**
+ * Super Admin can actively reply, investigate, resolve, and close ONLY
+ * high-severity issues or complaints specifically escalated to Super Admin.
+ */
+export function canSuperAdminHandleComplaint(cmp: ComplaintItem): boolean {
+  return Boolean(
+    cmp.escalated ||
+      cmp.priority === 'High' ||
+      cmp.escalationSeverity === 'High' ||
+      cmp.escalationSeverity === 'Critical',
+  );
+}
+
 export function getStore(): DatabaseState {
   if (cachedState) return cachedState;
   try {
     if (fs.existsSync(DATA_FILE)) {
       const raw = fs.readFileSync(DATA_FILE, 'utf8');
       cachedState = JSON.parse(raw) as DatabaseState;
+      normalizeStore(cachedState);
+      if (seedDemoData(cachedState)) {
+        saveStore();
+      }
       return cachedState;
     }
   } catch (err) {
     console.error('Failed to read store file, initializing clean seed state:', err);
   }
   cachedState = buildSeedState();
+  normalizeStore(cachedState);
+  seedDemoData(cachedState);
   saveStore();
   return cachedState;
 }
@@ -1259,26 +1444,56 @@ export function saveStore(): void {
   }
 }
 
+function sanitizeAuditDetails(text: string): string {
+  return String(text || '')
+    .replace(/(password|passwd|pwd|token|secret|apikey|api_key)\s*[:=]\s*[^\s,;]+/gi, '$1=[REDACTED]')
+    .slice(0, 600);
+}
+
+const ENTITY_TO_MODULE: Record<string, string> = {
+  user: 'Accounts & Auth',
+  worker: 'Workers',
+  employer: 'Employers',
+  job: 'Jobs & Verification',
+  application: 'Applications',
+  complaint: 'Support & Complaints',
+  attendance: 'Attendance',
+  wage: 'Wages',
+  payment: 'Payments',
+  category: 'Categories',
+  notification: 'Notifications',
+  role: 'Roles & Permissions',
+  settings: 'System Settings',
+};
+
 export function addAuditLog(
-  actor: { id?: string; fullName: string },
+  actor: { id?: string; fullName: string; role?: RoleSlug },
   action: string,
   entityType: string,
   details: string,
   entityId?: string,
+  status: 'success' | 'denied' | 'failed' = 'success',
 ): void {
   const store = getStore();
+  let actorRole: RoleSlug | undefined = actor.role;
+  if (!actorRole && actor.id) {
+    actorRole = store.users.find((u) => u.id === actor.id)?.role;
+  }
   store.auditLogs.unshift({
     id: makeId('aud'),
     actorUserId: actor.id,
     actorName: actor.fullName,
+    actorRole,
     action,
     entityType,
+    module: ENTITY_TO_MODULE[entityType] || entityType,
     entityId,
-    details,
+    details: sanitizeAuditDetails(details),
+    status,
     createdAt: new Date().toISOString(),
   });
-  if (store.auditLogs.length > 250) {
-    store.auditLogs = store.auditLogs.slice(0, 250);
+  if (store.auditLogs.length > 500) {
+    store.auditLogs = store.auditLogs.slice(0, 500);
   }
 }
 
@@ -1293,6 +1508,26 @@ export function hasPermission(
   moduleKey: ModuleKey,
   action: ActionKey,
 ): boolean {
+  // Hard Role Authority Matrix guards (cannot be bypassed by role matrix toggles)
+  if (moduleKey === 'complaints') {
+    if (roleSlug === 'support_manager') {
+      return action !== 'delete';
+    }
+    if (roleSlug === 'super_admin') {
+      // Read-only monitoring is served exclusively via /api/admin/support-monitoring
+      return false;
+    }
+    return false;
+  }
+  if (moduleKey === 'verifications') {
+    return roleSlug === 'verification_manager' && ['view', 'approve', 'reject'].includes(action);
+  }
+  if (moduleKey === 'employers' && (action === 'approve' || action === 'reject' || action === 'edit')) {
+    return roleSlug === 'verification_manager' && (action === 'approve' || action === 'reject');
+  }
+  if (moduleKey === 'jobs' && (action === 'approve' || action === 'reject')) {
+    return roleSlug === 'verification_manager';
+  }
   if (roleSlug === 'super_admin') return true;
   const perms = getRolePermissions(roleSlug);
   const actions = perms[moduleKey] || [];

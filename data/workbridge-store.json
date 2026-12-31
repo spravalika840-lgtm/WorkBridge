@@ -1,0 +1,2623 @@
+{
+  "roles": [
+    {
+      "id": "role_super_admin",
+      "slug": "super_admin",
+      "name": "Super Admin",
+      "description": "Complete platform control including administrators, role permissions, audit logs, and system settings.",
+      "isAdminRole": true,
+      "permissions": {
+        "dashboard": [
+          "view",
+          "create",
+          "edit",
+          "delete",
+          "approve",
+          "reject",
+          "export"
+        ],
+        "workers": [
+          "view",
+          "create",
+          "edit",
+          "delete",
+          "approve",
+          "reject",
+          "export"
+        ],
+        "employers": [
+          "view",
+          "export"
+        ],
+        "verifications": [],
+        "categories": [
+          "view",
+          "create",
+          "edit",
+          "delete",
+          "approve",
+          "reject",
+          "export"
+        ],
+        "jobs": [
+          "view",
+          "create",
+          "edit",
+          "delete",
+          "export"
+        ],
+        "applications": [
+          "view",
+          "create",
+          "edit",
+          "delete",
+          "approve",
+          "reject",
+          "export"
+        ],
+        "recruitment": [
+          "view",
+          "create",
+          "edit",
+          "delete",
+          "approve",
+          "reject",
+          "export"
+        ],
+        "attendance_wages": [
+          "view",
+          "create",
+          "edit",
+          "delete",
+          "approve",
+          "reject",
+          "export"
+        ],
+        "complaints": [
+          "view"
+        ],
+        "notifications": [
+          "view",
+          "create",
+          "edit",
+          "delete",
+          "approve",
+          "reject",
+          "export"
+        ],
+        "reports": [
+          "view",
+          "create",
+          "edit",
+          "delete",
+          "approve",
+          "reject",
+          "export"
+        ],
+        "roles": [
+          "view",
+          "create",
+          "edit",
+          "delete",
+          "approve",
+          "reject",
+          "export"
+        ],
+        "settings": [
+          "view",
+          "create",
+          "edit",
+          "delete",
+          "approve",
+          "reject",
+          "export"
+        ]
+      }
+    },
+    {
+      "id": "role_admin",
+      "slug": "admin",
+      "name": "Admin",
+      "description": "Day-to-day operational management of workers, employers, jobs, applications, attendance, wages, and reports.",
+      "isAdminRole": true,
+      "permissions": {
+        "dashboard": [
+          "view"
+        ],
+        "workers": [
+          "view",
+          "edit",
+          "export"
+        ],
+        "employers": [
+          "view",
+          "export"
+        ],
+        "categories": [
+          "view",
+          "create",
+          "edit"
+        ],
+        "jobs": [
+          "view",
+          "edit",
+          "delete"
+        ],
+        "applications": [
+          "view",
+          "edit",
+          "export"
+        ],
+        "recruitment": [
+          "view",
+          "edit",
+          "export"
+        ],
+        "attendance_wages": [
+          "view",
+          "edit",
+          "export"
+        ],
+        "notifications": [
+          "view",
+          "create"
+        ],
+        "reports": [
+          "view",
+          "export"
+        ]
+      }
+    },
+    {
+      "id": "role_verification_manager",
+      "slug": "verification_manager",
+      "name": "Verification Manager",
+      "description": "Reviews worker identity records, employer business documents, checklists, approvals, and rejections.",
+      "isAdminRole": true,
+      "permissions": {
+        "dashboard": [
+          "view"
+        ],
+        "workers": [
+          "view"
+        ],
+        "employers": [
+          "view",
+          "approve",
+          "reject"
+        ],
+        "verifications": [
+          "view",
+          "approve",
+          "reject"
+        ],
+        "notifications": [
+          "view"
+        ],
+        "jobs": [
+          "view",
+          "approve",
+          "reject"
+        ]
+      }
+    },
+    {
+      "id": "role_support_manager",
+      "slug": "support_manager",
+      "name": "Support Manager",
+      "description": "Handles worker and employer complaints, reported jobs, ticket assignments, and dispute resolutions.",
+      "isAdminRole": true,
+      "permissions": {
+        "dashboard": [
+          "view"
+        ],
+        "workers": [
+          "view"
+        ],
+        "employers": [
+          "view"
+        ],
+        "jobs": [
+          "view"
+        ],
+        "applications": [
+          "view"
+        ],
+        "complaints": [
+          "view",
+          "edit",
+          "approve",
+          "reject"
+        ],
+        "notifications": [
+          "view",
+          "create"
+        ]
+      }
+    },
+    {
+      "id": "role_employer",
+      "slug": "employer",
+      "name": "Employer",
+      "description": "Posts jobs, manages urgent and bulk hiring, tracks worker attendance, and records wage payments.",
+      "isAdminRole": false,
+      "permissions": {}
+    },
+    {
+      "id": "role_worker",
+      "slug": "worker",
+      "name": "Worker",
+      "description": "Discovers nearby and urgent jobs, manages profile, tracks applications, attendance, and wage records.",
+      "isAdminRole": false,
+      "permissions": {}
+    }
+  ],
+  "users": [
+    {
+      "id": "usr_worker_1",
+      "fullName": "Ramesh Kumar (Demo Worker)",
+      "email": "ramesh.worker@workbridge.demo",
+      "mobile": "9876543210",
+      "role": "worker",
+      "accountStatus": "active",
+      "emailVerified": true,
+      "mobileVerified": true,
+      "createdAt": "2026-11-05T09:00:00.000Z",
+      "passwordHash": "a817a80963603a6e2b86804941cf42b4:9bd0d7c7d465153715db02d617a1c368802354a8aa217f2aa48233395230ee2c07f5d5c67c25e55a3b0165d5384c83b0d8f447738352acbc2618f9a21d46eb50",
+      "isDemo": true,
+      "lastLoginAt": "2026-12-31T05:30:23.972Z",
+      "loginHistory": [
+        {
+          "at": "2026-12-31T05:30:23.972Z",
+          "portal": "worker",
+          "note": "Signed out"
+        },
+        {
+          "at": "2026-12-31T05:30:23.484Z",
+          "portal": "public",
+          "note": "Authenticated via seeded demo account"
+        },
+        {
+          "at": "2026-12-31T05:01:53.429Z",
+          "portal": "public",
+          "note": "Authenticated via seeded demo account"
+        },
+        {
+          "at": "2026-12-31T05:00:37.659Z",
+          "portal": "public",
+          "note": "Authenticated via seeded demo account"
+        },
+        {
+          "at": "2026-12-30T07:23:03.800Z",
+          "portal": "public",
+          "note": "Portal sign in"
+        },
+        {
+          "at": "2026-12-30T06:05:08.233Z",
+          "portal": "demo",
+          "note": "Opened preview session"
+        }
+      ],
+      "preferredLanguage": "en",
+      "tokenVersion": 2
+    },
+    {
+      "id": "usr_worker_2",
+      "fullName": "Lakshmi Devi (Demo)",
+      "email": "lakshmi.worker@workbridge.demo",
+      "mobile": "9876501122",
+      "role": "worker",
+      "accountStatus": "active",
+      "emailVerified": true,
+      "mobileVerified": true,
+      "createdAt": "2026-11-10T09:00:00.000Z",
+      "passwordHash": "0cda6c6e2cda77038b410c6a3d9efc51:f69d57fef81fcc121ac6b084dd40df0889164007746ec102d85392c360a1f80ae639ca8dd5f37f5cb9c477a78eee31e8c58d30e7e9a3c972d78c555c18f02a35",
+      "isDemo": true
+    },
+    {
+      "id": "usr_worker_3",
+      "fullName": "Arjun Naik (Demo)",
+      "email": "arjun.worker@workbridge.demo",
+      "mobile": "9845098450",
+      "role": "worker",
+      "accountStatus": "active",
+      "emailVerified": false,
+      "mobileVerified": true,
+      "createdAt": "2026-11-18T11:30:00.000Z",
+      "passwordHash": "d477fdf1f0a54e4980c0a6af1bd9d433:a08bbf6fda91a261abb9c96878af1bd83c4beba4d052a03cc5c1bd60ca3f85bcc04c384bde30649eb6632956f0af121b60441e11ce16b20d09f2bda38852040a",
+      "isDemo": true
+    },
+    {
+      "id": "usr_worker_4",
+      "fullName": "Suresh Reddy (Demo)",
+      "email": "suresh.worker@workbridge.demo",
+      "mobile": "9900112233",
+      "role": "worker",
+      "accountStatus": "active",
+      "emailVerified": true,
+      "mobileVerified": true,
+      "createdAt": "2026-12-01T08:15:00.000Z",
+      "passwordHash": "c21dba617406e01a5aacf6d59b95a6d5:952fe73c310c16637f16988db6da93187afb25eec005fffea8feb246f76df4457aae2d99018a2487d95c01cd445bed9e5ea3bda1b993c6467b49b2dc7efec501",
+      "isDemo": true
+    },
+    {
+      "id": "usr_employer_1",
+      "fullName": "Vikram Deshmukh (Demo Employer)",
+      "email": "vikram@deccancivil.demo",
+      "mobile": "9820012345",
+      "role": "employer",
+      "accountStatus": "active",
+      "emailVerified": true,
+      "mobileVerified": true,
+      "createdAt": "2026-10-20T10:00:00.000Z",
+      "passwordHash": "6197a68d0a9e4555078b8b663dd43a07:e8e4553ebb7b1e4aeb74d484f5bb4884f40f75fa639aa7249fc6d6042ccb1807567ca589e7577bc1b83b7a980671a384de026f46f2a6d678eb2ce54d6eb58a32",
+      "isDemo": true,
+      "lastLoginAt": "2026-12-31T05:30:23.619Z",
+      "loginHistory": [
+        {
+          "at": "2026-12-31T05:30:23.619Z",
+          "portal": "public",
+          "note": "Authenticated via seeded demo account"
+        },
+        {
+          "at": "2026-12-31T05:30:23.478Z",
+          "portal": "public",
+          "note": "Authenticated via seeded demo account"
+        },
+        {
+          "at": "2026-12-30T07:23:03.744Z",
+          "portal": "public",
+          "note": "Portal sign in"
+        }
+      ],
+      "tokenVersion": 2
+    },
+    {
+      "id": "usr_employer_2",
+      "fullName": "Meera Nair (Demo Employer)",
+      "email": "meera@kaverifacilities.demo",
+      "mobile": "9844056789",
+      "role": "employer",
+      "accountStatus": "active",
+      "emailVerified": true,
+      "mobileVerified": true,
+      "createdAt": "2026-11-02T14:20:00.000Z",
+      "passwordHash": "b3b681e97554de205e453472e2a53e5b:8dad8775a021afec9dc61a3a2c14958c74d8371128f5a292be48468d30a0b0e96be84b13a940c6946ae58da73478807e1098b7c2ec2e3cf2b933085b3d9292c1",
+      "isDemo": true
+    },
+    {
+      "id": "usr_employer_3",
+      "fullName": "Karan Patel (Demo Employer)",
+      "email": "karan@shreelogistics.demo",
+      "mobile": "9712098765",
+      "role": "employer",
+      "accountStatus": "active",
+      "emailVerified": true,
+      "mobileVerified": true,
+      "createdAt": "2026-12-04T09:45:00.000Z",
+      "passwordHash": "37b1939cd5ba03ea55aa77b77079b50b:a7a32db025bf160707818772ddb68e70cdfcdcd491786218ef5ab135c0ab0e9c32aab76f4b039c6f86e5c0810ee1878079b2baf31d35978261f526c4def7e6f3",
+      "isDemo": true
+    },
+    {
+      "id": "usr_demo_super_admin",
+      "fullName": "Harishankar Kulkarni",
+      "email": "superadmin@workbridge.demo",
+      "mobile": "+91 98450 11001",
+      "role": "super_admin",
+      "accountStatus": "active",
+      "emailVerified": true,
+      "mobileVerified": true,
+      "createdAt": "2026-12-30T07:18:36.486Z",
+      "isDemo": true,
+      "tokenVersion": 2,
+      "preferredLanguage": "en",
+      "passwordHash": "52a1864a5b8e82928c886ad5585f1733:c48db10a0eed62bc0f5f4dc40eb1a3e1a7de9886cde71a1c155ac7874d56e29cf8052b38b2d848fde0a520631325430046f7f953e9f441ab6bd4c7a43036f744",
+      "lastLoginAt": "2026-12-31T05:30:23.980Z",
+      "loginHistory": [
+        {
+          "at": "2026-12-31T05:30:23.980Z",
+          "portal": "super_admin",
+          "note": "Signed out"
+        },
+        {
+          "at": "2026-12-31T05:30:23.430Z",
+          "portal": "admin",
+          "note": "Authenticated via seeded demo account"
+        },
+        {
+          "at": "2026-12-30T07:23:03.465Z",
+          "portal": "admin",
+          "note": "Admin console sign in"
+        }
+      ]
+    },
+    {
+      "id": "usr_demo_admin",
+      "fullName": "Nandini Deshmukh",
+      "email": "admin@workbridge.demo",
+      "mobile": "+91 98450 11002",
+      "role": "admin",
+      "accountStatus": "active",
+      "emailVerified": true,
+      "mobileVerified": true,
+      "createdAt": "2026-12-30T07:18:36.486Z",
+      "isDemo": true,
+      "tokenVersion": 2,
+      "preferredLanguage": "en",
+      "passwordHash": "f7a4c56efcf23518fc6be54f7f0f848e:5a1a381d552e8e080e13bdbee4876a000208ebfbeaa2b17cc18694effa4856b9f25be9264869ab0c0d85f73c118064f60d200a4bfa3dc6ad1dd6d876191826c3",
+      "lastLoginAt": "2026-12-31T05:30:23.456Z",
+      "loginHistory": [
+        {
+          "at": "2026-12-31T05:30:23.456Z",
+          "portal": "admin",
+          "note": "Authenticated via seeded demo account"
+        },
+        {
+          "at": "2026-12-31T04:45:15.748Z",
+          "portal": "admin",
+          "note": "Signed out"
+        },
+        {
+          "at": "2026-12-31T04:40:55.391Z",
+          "portal": "admin",
+          "note": "Authenticated via seeded demo account"
+        },
+        {
+          "at": "2026-12-30T07:23:03.552Z",
+          "portal": "admin",
+          "note": "Admin console sign in"
+        }
+      ]
+    },
+    {
+      "id": "usr_demo_verification_mgr",
+      "fullName": "Prakash Shetty",
+      "email": "verify@workbridge.demo",
+      "mobile": "+91 98450 11003",
+      "role": "verification_manager",
+      "accountStatus": "active",
+      "emailVerified": true,
+      "mobileVerified": true,
+      "createdAt": "2026-12-30T07:18:36.486Z",
+      "isDemo": true,
+      "tokenVersion": 1,
+      "preferredLanguage": "en",
+      "passwordHash": "19c105c5fe9787f0ce392367cc4c95bd:1916bc5208104cd93c32243495e50a4dc98879e6c0b917a70663ab3bcc271b00f1b93313322e89ee6fad48fa1a627b3ab64689cf194ce13b1cc5703f72ddc00b",
+      "lastLoginAt": "2026-12-31T05:30:23.464Z",
+      "loginHistory": [
+        {
+          "at": "2026-12-31T05:30:23.464Z",
+          "portal": "verification",
+          "note": "Authenticated via seeded demo account"
+        },
+        {
+          "at": "2026-12-30T07:23:03.815Z",
+          "portal": "verification",
+          "note": "Authenticated via seeded demo account"
+        },
+        {
+          "at": "2026-12-30T07:23:03.631Z",
+          "portal": "verification",
+          "note": "Verification Manager portal sign in"
+        }
+      ]
+    },
+    {
+      "id": "usr_demo_support_mgr",
+      "fullName": "Anjali Menon",
+      "email": "support@workbridge.demo",
+      "mobile": "+91 98450 11004",
+      "role": "support_manager",
+      "accountStatus": "active",
+      "emailVerified": true,
+      "mobileVerified": true,
+      "createdAt": "2026-12-30T07:18:36.486Z",
+      "isDemo": true,
+      "tokenVersion": 1,
+      "preferredLanguage": "en",
+      "passwordHash": "02dbd43e054655ca04046e28541eec0a:b13daa8445f070fc8a393a85a73f8e981691dfd584f06801933ecdc82c130de34b319e8ad5d484acfba2e17c38b27d5d56b241b648b546ddcc592a711baf705e",
+      "lastLoginAt": "2026-12-31T05:30:23.471Z",
+      "loginHistory": [
+        {
+          "at": "2026-12-31T05:30:23.471Z",
+          "portal": "support",
+          "note": "Authenticated via seeded demo account"
+        },
+        {
+          "at": "2026-12-30T07:23:03.807Z",
+          "portal": "support",
+          "note": "Authenticated via seeded demo account"
+        },
+        {
+          "at": "2026-12-30T07:23:03.682Z",
+          "portal": "support",
+          "note": "Support Manager portal sign in"
+        }
+      ]
+    }
+  ],
+  "workerProfiles": [
+    {
+      "userId": "usr_worker_1",
+      "workerCode": "WB-WRK-1001",
+      "dateOfBirth": "1993-04-12",
+      "gender": "Male",
+      "address": "24, 3rd Cross, Peenya Industrial Area",
+      "city": "Bengaluru",
+      "state": "Karnataka",
+      "pinCode": "560058",
+      "gpsLabel": "13.0285° N, 77.5197° E",
+      "preferredLocations": [
+        "Bengaluru",
+        "Hosur",
+        "Tumakuru"
+      ],
+      "primaryCategoryId": "cat_construction",
+      "categoryIds": [
+        "cat_construction",
+        "cat_helper"
+      ],
+      "skills": [
+        "Masonry",
+        "Centering",
+        "Concrete Mixing",
+        "Safety Compliance"
+      ],
+      "experienceYears": 6,
+      "expectedDailyWage": 850,
+      "availabilityStatus": "available",
+      "verificationStatus": "approved",
+      "documents": [
+        {
+          "id": "doc_w1_1",
+          "docType": "Government ID Proof",
+          "docNumberMasked": "XXXX-XXXX-4821",
+          "fileName": "id_proof_ramesh_sample.pdf",
+          "uploadedAt": "2026-11-05T10:15:00.000Z",
+          "verificationStatus": "approved"
+        }
+      ],
+      "notificationPreferences": {
+        "jobAlerts": true,
+        "urgentAlerts": true,
+        "applicationUpdates": true,
+        "wageUpdates": true,
+        "smsEnabled": false
+      }
+    },
+    {
+      "userId": "usr_worker_2",
+      "workerCode": "WB-WRK-1002",
+      "dateOfBirth": "1995-08-21",
+      "gender": "Female",
+      "address": "12, Kukatpally Housing Board",
+      "city": "Hyderabad",
+      "state": "Telangana",
+      "pinCode": "500072",
+      "gpsLabel": "17.4948° N, 78.3996° E",
+      "preferredLocations": [
+        "Hyderabad",
+        "Secunderabad"
+      ],
+      "primaryCategoryId": "cat_housekeeping",
+      "categoryIds": [
+        "cat_housekeeping",
+        "cat_hotel"
+      ],
+      "skills": [
+        "Deep Cleaning",
+        "Lobby Care",
+        "Inventory Check",
+        "Hospitality Etiquette"
+      ],
+      "experienceYears": 4,
+      "expectedDailyWage": 650,
+      "availabilityStatus": "available",
+      "verificationStatus": "approved",
+      "documents": [
+        {
+          "id": "doc_w2_1",
+          "docType": "Government ID Proof",
+          "docNumberMasked": "XXXX-XXXX-9104",
+          "fileName": "id_proof_lakshmi_sample.pdf",
+          "uploadedAt": "2026-11-10T11:00:00.000Z",
+          "verificationStatus": "approved"
+        }
+      ],
+      "notificationPreferences": {
+        "jobAlerts": true,
+        "urgentAlerts": true,
+        "applicationUpdates": true,
+        "wageUpdates": true,
+        "smsEnabled": false
+      }
+    },
+    {
+      "userId": "usr_worker_3",
+      "workerCode": "WB-WRK-1003",
+      "dateOfBirth": "1997-01-19",
+      "gender": "Male",
+      "address": "44, Hadapsar Main Road",
+      "city": "Pune",
+      "state": "Maharashtra",
+      "pinCode": "411028",
+      "gpsLabel": "18.5089° N, 73.9259° E",
+      "preferredLocations": [
+        "Pune",
+        "Pimpri-Chinchwad"
+      ],
+      "primaryCategoryId": "cat_electrician",
+      "categoryIds": [
+        "cat_electrician",
+        "cat_factory"
+      ],
+      "skills": [
+        "Panel Wiring",
+        "Multimeter Testing",
+        "MCB Installation",
+        "LT Cabling"
+      ],
+      "experienceYears": 5,
+      "expectedDailyWage": 950,
+      "availabilityStatus": "available",
+      "verificationStatus": "pending",
+      "documents": [
+        {
+          "id": "doc_w3_1",
+          "docType": "Government ID & Wireman License",
+          "docNumberMasked": "XXXX-XXXX-3318",
+          "fileName": "wireman_arjun_sample.pdf",
+          "uploadedAt": "2026-11-18T12:00:00.000Z",
+          "verificationStatus": "pending"
+        }
+      ],
+      "notificationPreferences": {
+        "jobAlerts": true,
+        "urgentAlerts": true,
+        "applicationUpdates": true,
+        "wageUpdates": true,
+        "smsEnabled": false
+      }
+    },
+    {
+      "userId": "usr_worker_4",
+      "workerCode": "WB-WRK-1004",
+      "dateOfBirth": "1992-06-05",
+      "gender": "Male",
+      "address": "18, Whitefield Industrial Belt",
+      "city": "Bengaluru",
+      "state": "Karnataka",
+      "pinCode": "560066",
+      "gpsLabel": "12.9698° N, 77.7500° E",
+      "preferredLocations": [
+        "Bengaluru",
+        "Electronic City"
+      ],
+      "primaryCategoryId": "cat_delivery",
+      "categoryIds": [
+        "cat_delivery",
+        "cat_helper",
+        "cat_driver"
+      ],
+      "skills": [
+        "Barcode Scanning",
+        "Dispatch Sorting",
+        "Heavy Lifting",
+        "Route Knowledge"
+      ],
+      "experienceYears": 3,
+      "expectedDailyWage": 700,
+      "availabilityStatus": "available",
+      "verificationStatus": "approved",
+      "documents": [
+        {
+          "id": "doc_w4_1",
+          "docType": "Driving License & ID",
+          "docNumberMasked": "KA03-XXXX-5520",
+          "fileName": "dl_suresh_sample.pdf",
+          "uploadedAt": "2026-12-01T08:40:00.000Z",
+          "verificationStatus": "approved"
+        }
+      ],
+      "notificationPreferences": {
+        "jobAlerts": true,
+        "urgentAlerts": true,
+        "applicationUpdates": true,
+        "wageUpdates": true,
+        "smsEnabled": false
+      }
+    }
+  ],
+  "employerProfiles": [
+    {
+      "userId": "usr_employer_1",
+      "employerCode": "WB-EMP-2001",
+      "businessName": "Deccan Civil Works Pvt. Ltd. (Demo)",
+      "businessCategory": "Construction & Infrastructure",
+      "description": "Commercial and institutional civil construction contractor operating active building sites across Bengaluru and Pune.",
+      "address": "104, MG Road Business Arcade",
+      "city": "Bengaluru",
+      "state": "Karnataka",
+      "pinCode": "560001",
+      "gpsLabel": "12.9716° N, 77.5946° E",
+      "verificationStatus": "approved",
+      "documents": [
+        {
+          "id": "doc_e1_1",
+          "docType": "GST Registration Certificate",
+          "docNumberMasked": "29AABCDXXXX1Z5",
+          "fileName": "gst_deccan_sample.pdf",
+          "uploadedAt": "2026-10-20T10:30:00.000Z",
+          "verificationStatus": "approved"
+        }
+      ],
+      "rejectionReason": ""
+    },
+    {
+      "userId": "usr_employer_2",
+      "employerCode": "WB-EMP-2002",
+      "businessName": "Kaveri Facility Services (Demo)",
+      "businessCategory": "Facility & Hospitality Management",
+      "description": "Corporate housekeeping, electrical maintenance, and hotel staffing partner across South India.",
+      "address": "Plot 78, Madhapur Tech Zone",
+      "city": "Hyderabad",
+      "state": "Telangana",
+      "pinCode": "500081",
+      "gpsLabel": "17.4483° N, 78.3915° E",
+      "verificationStatus": "approved",
+      "documents": [
+        {
+          "id": "doc_e2_1",
+          "docType": "Business Incorporation Certificate",
+          "docNumberMasked": "U74999TGXXXX012",
+          "fileName": "inc_kaveri_sample.pdf",
+          "uploadedAt": "2026-11-02T15:00:00.000Z",
+          "verificationStatus": "approved"
+        }
+      ]
+    },
+    {
+      "userId": "usr_employer_3",
+      "employerCode": "WB-EMP-2003",
+      "businessName": "Shree Logistics Hub (Demo)",
+      "businessCategory": "Warehousing & Logistics",
+      "description": "Regional fulfillment centers requiring reliable parcel sorting, loading, and dispatch shifts.",
+      "address": "Gate 4, Bhiwandi Logistics Park",
+      "city": "Mumbai",
+      "state": "Maharashtra",
+      "pinCode": "421302",
+      "gpsLabel": "19.2967° N, 73.0631° E",
+      "verificationStatus": "approved",
+      "documents": [
+        {
+          "id": "doc_e3_1",
+          "docType": "Shop & Establishment License",
+          "docNumberMasked": "MH-BWD-XXXX87",
+          "fileName": "license_shree_sample.pdf",
+          "uploadedAt": "2026-12-04T10:10:00.000Z",
+          "verificationStatus": "approved"
+        }
+      ],
+      "rejectionReason": ""
+    }
+  ],
+  "categories": [
+    {
+      "id": "cat_construction",
+      "name": "Construction Workers",
+      "slug": "construction-workers",
+      "description": "Masons, bar benders, centering teams, and site crews.",
+      "iconName": "HardHat",
+      "isActive": true
+    },
+    {
+      "id": "cat_electrician",
+      "name": "Electricians",
+      "slug": "electricians",
+      "description": "Wiring, panel inspection, lighting, and industrial maintenance.",
+      "iconName": "Zap",
+      "isActive": true
+    },
+    {
+      "id": "cat_plumber",
+      "name": "Plumbers",
+      "slug": "plumbers",
+      "description": "Pipe fitting, drainage, water tanks, and sanitary maintenance.",
+      "iconName": "Wrench",
+      "isActive": true
+    },
+    {
+      "id": "cat_painter",
+      "name": "Painters",
+      "slug": "painters",
+      "description": "Interior, exterior, texture coating, and waterproofing teams.",
+      "iconName": "Paintbrush",
+      "isActive": true
+    },
+    {
+      "id": "cat_carpenter",
+      "name": "Carpenters",
+      "slug": "carpenters",
+      "description": "Furniture assembly, shuttering, doors, and interior woodwork.",
+      "iconName": "Hammer",
+      "isActive": true
+    },
+    {
+      "id": "cat_driver",
+      "name": "Drivers",
+      "slug": "drivers",
+      "description": "Commercial van, light truck, and site material drivers.",
+      "iconName": "Truck",
+      "isActive": true
+    },
+    {
+      "id": "cat_housekeeping",
+      "name": "Housekeeping",
+      "slug": "housekeeping",
+      "description": "Corporate office, residential, and hospital cleaning staff.",
+      "iconName": "Sparkles",
+      "isActive": true
+    },
+    {
+      "id": "cat_factory",
+      "name": "Factory Workers",
+      "slug": "factory-workers",
+      "description": "Assembly line, packing, loading, and machine helpers.",
+      "iconName": "Factory",
+      "isActive": true
+    },
+    {
+      "id": "cat_helper",
+      "name": "Helpers",
+      "slug": "helpers",
+      "description": "General site, warehouse, and shifting support helpers.",
+      "iconName": "Users",
+      "isActive": true
+    },
+    {
+      "id": "cat_security",
+      "name": "Security Guards",
+      "slug": "security-guards",
+      "description": "Day and night gate control, site patrol, and access logs.",
+      "iconName": "Shield",
+      "isActive": true
+    },
+    {
+      "id": "cat_hotel",
+      "name": "Hotel Staff",
+      "slug": "hotel-staff",
+      "description": "Banquet service, kitchen helpers, stewards, and front desk.",
+      "iconName": "Utensils",
+      "isActive": true
+    },
+    {
+      "id": "cat_delivery",
+      "name": "Delivery Workers",
+      "slug": "delivery-workers",
+      "description": "Warehouse dispatch, parcel sorting, and last-mile couriers.",
+      "iconName": "Package",
+      "isActive": true
+    }
+  ],
+  "jobs": [
+    {
+      "id": "job_101",
+      "employerUserId": "usr_employer_1",
+      "employerName": "Deccan Civil Works Pvt. Ltd. (Demo)",
+      "employerVerified": true,
+      "categoryId": "cat_construction",
+      "categoryName": "Construction Workers",
+      "title": "Commercial Tower Masonry & Slab Team",
+      "description": "Skilled masons and site helpers needed for Phase-2 blockwork, plastering, and concrete curing at a commercial tower project.",
+      "vacancies": 25,
+      "dailyWage": 850,
+      "paymentFrequency": "Weekly",
+      "locationLabel": "Whitefield IT Corridor, Bengaluru",
+      "city": "Bengaluru",
+      "state": "Karnataka",
+      "distanceKm": 6,
+      "gpsCoords": "12.9698, 77.7500",
+      "startDate": "2026-12-30",
+      "endDate": "2027-01-30",
+      "workingHours": "8:00 AM – 5:00 PM (1 hr break)",
+      "requiredSkills": [
+        "Masonry",
+        "Centering",
+        "Safety Compliance"
+      ],
+      "experienceRequired": "2+ Years",
+      "foodProvided": true,
+      "accommodationProvided": true,
+      "instructions": "Bring safety boots if available. Helmets and reflective vests issued at site gate.",
+      "applicationDeadline": "2027-01-05",
+      "jobType": "Bulk Project",
+      "isUrgent": false,
+      "isBulk": true,
+      "status": "active",
+      "postedAt": "2026-12-20T09:00:00.000Z",
+      "isDemoData": true
+    },
+    {
+      "id": "job_102",
+      "employerUserId": "usr_employer_2",
+      "employerName": "Kaveri Facility Services (Demo)",
+      "employerVerified": true,
+      "categoryId": "cat_electrician",
+      "categoryName": "Electricians",
+      "title": "Industrial LT Panel Maintenance Electricians",
+      "description": "Immediate requirement for licensed electricians to inspect distribution boards, replace MCBs, and complete earthing checks.",
+      "vacancies": 6,
+      "dailyWage": 1050,
+      "paymentFrequency": "Daily",
+      "locationLabel": "Hadapsar Industrial Zone, Pune",
+      "city": "Pune",
+      "state": "Maharashtra",
+      "distanceKm": 4,
+      "gpsCoords": "18.5089, 73.9259",
+      "startDate": "2026-12-29",
+      "endDate": "2027-01-12",
+      "workingHours": "9:00 AM – 6:00 PM",
+      "requiredSkills": [
+        "Panel Wiring",
+        "Multimeter Testing",
+        "MCB Installation"
+      ],
+      "experienceRequired": "3+ Years",
+      "foodProvided": true,
+      "accommodationProvided": false,
+      "instructions": "Report to Supervisor Gate B by 8:45 AM with wireman proof.",
+      "applicationDeadline": "2026-12-30",
+      "jobType": "Shift-Based",
+      "isUrgent": true,
+      "isBulk": false,
+      "urgencyLevel": "Critical",
+      "status": "active",
+      "postedAt": "2026-12-27T07:30:00.000Z",
+      "isDemoData": true
+    },
+    {
+      "id": "job_103",
+      "employerUserId": "usr_employer_3",
+      "employerName": "Shree Logistics Hub (Demo)",
+      "employerVerified": true,
+      "categoryId": "cat_delivery",
+      "categoryName": "Delivery Workers",
+      "title": "Fulfillment Center Parcel Sorters & Loaders",
+      "description": "High-volume seasonal sorting, barcode scanning, and dispatch loading across day and evening warehouse shifts.",
+      "vacancies": 50,
+      "dailyWage": 720,
+      "paymentFrequency": "Weekly",
+      "locationLabel": "Bhiwandi Logistics Park, Mumbai",
+      "city": "Mumbai",
+      "state": "Maharashtra",
+      "distanceKm": 9,
+      "gpsCoords": "19.2967, 73.0631",
+      "startDate": "2026-12-31",
+      "endDate": "2027-02-15",
+      "workingHours": "7:00 AM – 3:30 PM",
+      "requiredSkills": [
+        "Barcode Scanning",
+        "Dispatch Sorting",
+        "Heavy Lifting"
+      ],
+      "experienceRequired": "0–1 Year",
+      "foodProvided": true,
+      "accommodationProvided": false,
+      "instructions": "Comfortable handling cartons up to 18 kg. Tea and lunch provided on shift.",
+      "applicationDeadline": "2027-01-10",
+      "jobType": "Bulk Project",
+      "isUrgent": true,
+      "isBulk": true,
+      "urgencyLevel": "High",
+      "status": "active",
+      "postedAt": "2026-12-25T11:00:00.000Z",
+      "isDemoData": true
+    },
+    {
+      "id": "job_104",
+      "employerUserId": "usr_employer_2",
+      "employerName": "Kaveri Facility Services (Demo)",
+      "employerVerified": true,
+      "categoryId": "cat_hotel",
+      "categoryName": "Hotel Staff",
+      "title": "Corporate Hospitality & Lobby Housekeeping Team",
+      "description": "Uniformed housekeeping staff and lobby stewards required for a 5-star business hotel and conference hall.",
+      "vacancies": 12,
+      "dailyWage": 680,
+      "paymentFrequency": "Weekly",
+      "locationLabel": "Madhapur Tech Zone, Hyderabad",
+      "city": "Hyderabad",
+      "state": "Telangana",
+      "distanceKm": 3,
+      "gpsCoords": "17.4483, 78.3915",
+      "startDate": "2026-12-30",
+      "endDate": "2027-01-25",
+      "workingHours": "8:00 AM – 4:30 PM",
+      "requiredSkills": [
+        "Deep Cleaning",
+        "Lobby Care",
+        "Hospitality Etiquette"
+      ],
+      "experienceRequired": "1+ Year",
+      "foodProvided": true,
+      "accommodationProvided": true,
+      "instructions": "Uniforms supplied at orientation. Grooming guidelines apply.",
+      "applicationDeadline": "2027-01-04",
+      "jobType": "Contract",
+      "isUrgent": false,
+      "isBulk": false,
+      "status": "active",
+      "postedAt": "2026-12-22T10:15:00.000Z",
+      "isDemoData": true
+    },
+    {
+      "id": "job_105",
+      "employerUserId": "usr_employer_1",
+      "employerName": "Deccan Civil Works Pvt. Ltd. (Demo)",
+      "employerVerified": true,
+      "categoryId": "cat_plumber",
+      "categoryName": "Plumbers",
+      "title": "Hospital Wing Pipe Fitting & Sanitary Installation",
+      "description": "CPVC and UPVC line routing, pressure testing, and bathroom fixture installation for a new clinic annex.",
+      "vacancies": 8,
+      "dailyWage": 920,
+      "paymentFrequency": "Weekly",
+      "locationLabel": "Peenya Industrial Belt, Bengaluru",
+      "city": "Bengaluru",
+      "state": "Karnataka",
+      "distanceKm": 5,
+      "gpsCoords": "13.0285, 77.5197",
+      "startDate": "2027-01-02",
+      "endDate": "2027-01-28",
+      "workingHours": "8:30 AM – 5:30 PM",
+      "requiredSkills": [
+        "CPVC Fitting",
+        "Pressure Testing",
+        "Drainage"
+      ],
+      "experienceRequired": "2+ Years",
+      "foodProvided": false,
+      "accommodationProvided": false,
+      "instructions": "Basic plumbing tool kit preferred; specialty wrenches provided onsite.",
+      "applicationDeadline": "2027-01-08",
+      "jobType": "Daily Wage",
+      "isUrgent": true,
+      "isBulk": false,
+      "urgencyLevel": "High",
+      "status": "active",
+      "postedAt": "2026-12-26T15:40:00.000Z",
+      "isDemoData": true
+    },
+    {
+      "id": "job_106",
+      "employerUserId": "usr_employer_2",
+      "employerName": "Kaveri Facility Services (Demo)",
+      "employerVerified": true,
+      "categoryId": "cat_security",
+      "categoryName": "Security Guards",
+      "title": "Gate Access Control & Night Patrol Guards",
+      "description": "Dependable security personnel needed for visitor log maintenance, vehicle checks, and CCTV perimeter rounds.",
+      "vacancies": 10,
+      "dailyWage": 750,
+      "paymentFrequency": "Bi-weekly",
+      "locationLabel": "Gachibowli Campus, Hyderabad",
+      "city": "Hyderabad",
+      "state": "Telangana",
+      "distanceKm": 7,
+      "gpsCoords": "17.4401, 78.3489",
+      "startDate": "2027-01-01",
+      "endDate": "2027-03-01",
+      "workingHours": "8-Hour Rotating Shifts",
+      "requiredSkills": [
+        "Access Logging",
+        "Gate Control",
+        "Patrol Discipline"
+      ],
+      "experienceRequired": "1+ Year",
+      "foodProvided": false,
+      "accommodationProvided": true,
+      "instructions": "Clear identity verification mandatory before first shift.",
+      "applicationDeadline": "2027-01-06",
+      "jobType": "Shift-Based",
+      "isUrgent": false,
+      "isBulk": false,
+      "status": "active",
+      "postedAt": "2026-12-21T13:20:00.000Z",
+      "isDemoData": true
+    },
+    {
+      "id": "job_demo_ver_pending",
+      "employerUserId": "usr_employer_1",
+      "employerName": "Deccan Civil Works Pvt. Ltd. (Demo)",
+      "employerVerified": true,
+      "categoryId": "cat_electrician",
+      "categoryName": "Electricians",
+      "title": "Solar Panel Mounting Crew",
+      "description": "Install rooftop solar mounting frames and DC cable trays across a commercial warehouse.",
+      "vacancies": 6,
+      "dailyWage": 950,
+      "paymentFrequency": "Weekly",
+      "locationLabel": "Whitefield Industrial Area, Bengaluru",
+      "city": "Bengaluru",
+      "state": "Karnataka",
+      "distanceKm": 8,
+      "startDate": "2027-01-05",
+      "endDate": "2027-02-05",
+      "workingHours": "8:00 AM – 5:00 PM",
+      "requiredSkills": [
+        "Solar Mounting",
+        "Safety Harness",
+        "Basic Wiring"
+      ],
+      "experienceRequired": "1+ year preferred",
+      "foodProvided": true,
+      "accommodationProvided": false,
+      "instructions": "Carry original ID proof and safety footwear.",
+      "applicationDeadline": "2027-01-10",
+      "jobType": "Contract",
+      "isUrgent": false,
+      "isBulk": false,
+      "status": "pending_verification",
+      "postedAt": "2026-12-30T07:18:36.486Z",
+      "submittedForVerificationAt": "2026-12-30T07:18:36.486Z",
+      "contactInfo": "Site Desk · +91 98450 22001",
+      "isDemoData": true
+    },
+    {
+      "id": "job_demo_ver_review",
+      "employerUserId": "usr_employer_1",
+      "employerName": "Deccan Civil Works Pvt. Ltd. (Demo)",
+      "employerVerified": true,
+      "categoryId": "cat_helper",
+      "categoryName": "Helpers & Loaders",
+      "title": "Warehouse Inventory Packing Team",
+      "description": "Sorting, barcode scanning, and pallet wrapping for evening dispatch operations.",
+      "vacancies": 15,
+      "dailyWage": 620,
+      "paymentFrequency": "Weekly",
+      "locationLabel": "Bommasandra Industrial Hub, Bengaluru",
+      "city": "Bengaluru",
+      "state": "Karnataka",
+      "distanceKm": 8,
+      "startDate": "2027-01-05",
+      "endDate": "2027-02-05",
+      "workingHours": "8:00 AM – 5:00 PM",
+      "requiredSkills": [
+        "Packing",
+        "Barcode Scanning",
+        "Loading"
+      ],
+      "experienceRequired": "1+ year preferred",
+      "foodProvided": true,
+      "accommodationProvided": false,
+      "instructions": "Carry original ID proof and safety footwear.",
+      "applicationDeadline": "2027-01-10",
+      "jobType": "Bulk Project",
+      "isUrgent": true,
+      "isBulk": true,
+      "status": "under_review",
+      "postedAt": "2026-12-30T07:18:36.486Z",
+      "submittedForVerificationAt": "2026-12-30T07:18:36.486Z",
+      "contactInfo": "Site Desk · +91 98450 22001",
+      "isDemoData": true
+    },
+    {
+      "id": "job_demo_ver_changes",
+      "employerUserId": "usr_employer_1",
+      "employerName": "Deccan Civil Works Pvt. Ltd. (Demo)",
+      "employerVerified": true,
+      "categoryId": "cat_security",
+      "categoryName": "Security Guards",
+      "title": "Night Shift Security Supervisors",
+      "description": "Supervise gate entry logs and perimeter patrols at a residential township.",
+      "vacancies": 4,
+      "dailyWage": 800,
+      "paymentFrequency": "Weekly",
+      "locationLabel": "Sarjapur Road, Bengaluru",
+      "city": "Bengaluru",
+      "state": "Karnataka",
+      "distanceKm": 8,
+      "startDate": "2027-01-05",
+      "endDate": "2027-02-05",
+      "workingHours": "8:00 AM – 5:00 PM",
+      "requiredSkills": [
+        "Gate Control",
+        "Logbook Reporting",
+        "CCTV Basics"
+      ],
+      "experienceRequired": "1+ year preferred",
+      "foodProvided": true,
+      "accommodationProvided": false,
+      "instructions": "Carry original ID proof and safety footwear.",
+      "applicationDeadline": "2027-01-10",
+      "jobType": "Shift-Based",
+      "isUrgent": false,
+      "isBulk": false,
+      "status": "changes_required",
+      "postedAt": "2026-12-30T07:18:36.486Z",
+      "submittedForVerificationAt": "2026-12-30T07:18:36.486Z",
+      "rejectionReason": "Please clarify exact shift timings, weekly off policy, and supervisor reporting contact.",
+      "verifiedByName": "Prakash Shetty",
+      "verifiedAt": "2026-12-30T07:18:36.486Z",
+      "contactInfo": "Site Desk · +91 98450 22001",
+      "isDemoData": true
+    },
+    {
+      "id": "job_demo_ver_rejected",
+      "employerUserId": "usr_employer_1",
+      "employerName": "Deccan Civil Works Pvt. Ltd. (Demo)",
+      "employerVerified": true,
+      "categoryId": "cat_construction",
+      "categoryName": "Construction Workers",
+      "title": "Urgent Unspecified Site Labour",
+      "description": "General work required immediately. Call for details.",
+      "vacancies": 20,
+      "dailyWage": 5500,
+      "paymentFrequency": "Weekly",
+      "locationLabel": "Electronic City, Bengaluru",
+      "city": "Bengaluru",
+      "state": "Karnataka",
+      "distanceKm": 8,
+      "startDate": "2027-01-05",
+      "endDate": "2027-02-05",
+      "workingHours": "8:00 AM – 5:00 PM",
+      "requiredSkills": [
+        "General Labour"
+      ],
+      "experienceRequired": "1+ year preferred",
+      "foodProvided": true,
+      "accommodationProvided": false,
+      "instructions": "Carry original ID proof and safety footwear.",
+      "applicationDeadline": "2027-01-10",
+      "jobType": "Daily Wage",
+      "isUrgent": true,
+      "isBulk": false,
+      "status": "rejected",
+      "postedAt": "2026-12-30T07:18:36.486Z",
+      "submittedForVerificationAt": "2026-12-30T07:18:36.486Z",
+      "rejectionReason": "Incomplete job description and unusually high unverified daily wage figure. Please resubmit accurate details.",
+      "verifiedByName": "Prakash Shetty",
+      "verifiedAt": "2026-12-30T07:18:36.486Z",
+      "contactInfo": "Site Desk · +91 98450 22001",
+      "isDemoData": true
+    }
+  ],
+  "applications": [
+    {
+      "id": "app_1",
+      "jobId": "job_101",
+      "workerUserId": "usr_worker_1",
+      "note": "6 years of commercial masonry and slab centering experience in Bengaluru.",
+      "status": "Selected",
+      "appliedAt": "2026-12-21T10:00:00.000Z",
+      "updatedAt": "2026-12-22T14:00:00.000Z"
+    },
+    {
+      "id": "app_2",
+      "jobId": "job_105",
+      "workerUserId": "usr_worker_1",
+      "note": "Available immediately for Peenya site work.",
+      "status": "Under Review",
+      "appliedAt": "2026-12-26T18:00:00.000Z",
+      "updatedAt": "2026-12-26T18:00:00.000Z"
+    },
+    {
+      "id": "app_3",
+      "jobId": "job_104",
+      "workerUserId": "usr_worker_2",
+      "note": "Prior 4 years hospitality housekeeping in Hyderabad IT corridor.",
+      "status": "Selected",
+      "appliedAt": "2026-12-22T12:30:00.000Z",
+      "updatedAt": "2026-12-23T09:15:00.000Z"
+    },
+    {
+      "id": "app_4",
+      "jobId": "job_102",
+      "workerUserId": "usr_worker_3",
+      "note": "Licensed wireman with LT panel inspection experience.",
+      "status": "Shortlisted",
+      "appliedAt": "2026-12-27T09:00:00.000Z",
+      "updatedAt": "2026-12-27T16:40:00.000Z"
+    },
+    {
+      "id": "app_5",
+      "jobId": "job_103",
+      "workerUserId": "usr_worker_4",
+      "note": "Experienced in warehouse scanning and shift loading.",
+      "status": "Applied",
+      "appliedAt": "2026-12-27T11:20:00.000Z",
+      "updatedAt": "2026-12-27T11:20:00.000Z"
+    }
+  ],
+  "savedJobs": [
+    {
+      "workerUserId": "usr_worker_1",
+      "jobId": "job_103",
+      "savedAt": "2026-12-25T14:00:00.000Z"
+    }
+  ],
+  "urgentRequests": [
+    {
+      "id": "urg_1",
+      "jobId": "job_102",
+      "employerUserId": "usr_employer_2",
+      "jobTitle": "Industrial LT Panel Maintenance Electricians",
+      "employerName": "Kaveri Facility Services (Demo)",
+      "city": "Pune",
+      "dailyWage": 1050,
+      "workersRequired": 6,
+      "workersNotified": 18,
+      "applicationsReceived": 4,
+      "workersConfirmed": 2,
+      "joiningDate": "2026-12-29",
+      "workingHours": "9:00 AM – 6:00 PM",
+      "urgencyLevel": "Critical",
+      "requiredSkills": [
+        "Panel Wiring",
+        "Multimeter Testing",
+        "MCB Installation"
+      ],
+      "status": "open",
+      "createdAt": "2026-12-27T07:30:00.000Z",
+      "isDemoData": true
+    },
+    {
+      "id": "urg_2",
+      "jobId": "job_105",
+      "employerUserId": "usr_employer_1",
+      "jobTitle": "Hospital Wing Pipe Fitting & Sanitary Installation",
+      "employerName": "Deccan Civil Works Pvt. Ltd. (Demo)",
+      "city": "Bengaluru",
+      "dailyWage": 920,
+      "workersRequired": 8,
+      "workersNotified": 22,
+      "applicationsReceived": 5,
+      "workersConfirmed": 3,
+      "joiningDate": "2027-01-02",
+      "workingHours": "8:30 AM – 5:30 PM",
+      "urgencyLevel": "High",
+      "requiredSkills": [
+        "CPVC Fitting",
+        "Pressure Testing",
+        "Drainage"
+      ],
+      "status": "open",
+      "createdAt": "2026-12-26T15:40:00.000Z",
+      "isDemoData": true
+    }
+  ],
+  "bulkRequests": [
+    {
+      "id": "blk_1",
+      "jobId": "job_103",
+      "employerUserId": "usr_employer_3",
+      "jobTitle": "Fulfillment Center Parcel Sorters & Loaders",
+      "employerName": "Shree Logistics Hub (Demo)",
+      "city": "Mumbai",
+      "dailyWage": 720,
+      "workersRequired": 50,
+      "workersNotified": 40,
+      "applicationsReceived": 30,
+      "workersSelected": 22,
+      "workersConfirmed": 20,
+      "remainingVacancies": 30,
+      "status": "open",
+      "createdAt": "2026-12-25T11:00:00.000Z",
+      "isDemoData": true
+    },
+    {
+      "id": "blk_2",
+      "jobId": "job_101",
+      "employerUserId": "usr_employer_1",
+      "jobTitle": "Commercial Tower Masonry & Slab Team",
+      "employerName": "Deccan Civil Works Pvt. Ltd. (Demo)",
+      "city": "Bengaluru",
+      "dailyWage": 850,
+      "workersRequired": 25,
+      "workersNotified": 36,
+      "applicationsReceived": 21,
+      "workersSelected": 14,
+      "workersConfirmed": 11,
+      "remainingVacancies": 14,
+      "status": "open",
+      "createdAt": "2026-12-20T09:00:00.000Z",
+      "isDemoData": true
+    }
+  ],
+  "attendance": [
+    {
+      "id": "att_1",
+      "jobId": "job_101",
+      "jobTitle": "Commercial Tower Masonry & Slab Team",
+      "workerUserId": "usr_worker_1",
+      "workerName": "Ramesh Kumar (Demo Worker)",
+      "employerUserId": "usr_employer_1",
+      "employerName": "Deccan Civil Works Pvt. Ltd. (Demo)",
+      "workDate": "2026-12-26",
+      "checkIn": "08:02",
+      "checkOut": "17:00",
+      "hoursWorked": 8,
+      "status": "approved",
+      "notes": "Completed Block-B wall plastering section.",
+      "updatedAt": "2026-12-26T17:15:00.000Z"
+    },
+    {
+      "id": "att_2",
+      "jobId": "job_101",
+      "jobTitle": "Commercial Tower Masonry & Slab Team",
+      "workerUserId": "usr_worker_1",
+      "workerName": "Ramesh Kumar (Demo Worker)",
+      "employerUserId": "usr_employer_1",
+      "employerName": "Deccan Civil Works Pvt. Ltd. (Demo)",
+      "workDate": "2026-12-27",
+      "checkIn": "08:05",
+      "checkOut": "17:05",
+      "hoursWorked": 8,
+      "status": "approved",
+      "notes": "On time, full shift completed.",
+      "updatedAt": "2026-12-27T17:20:00.000Z"
+    },
+    {
+      "id": "att_3",
+      "jobId": "job_104",
+      "jobTitle": "Corporate Hospitality & Lobby Housekeeping Team",
+      "workerUserId": "usr_worker_2",
+      "workerName": "Lakshmi Devi (Demo)",
+      "employerUserId": "usr_employer_2",
+      "employerName": "Kaveri Facility Services (Demo)",
+      "workDate": "2026-12-27",
+      "checkIn": "08:00",
+      "checkOut": "16:30",
+      "hoursWorked": 8,
+      "status": "approved",
+      "notes": "Main lobby and conference wing completed.",
+      "updatedAt": "2026-12-27T16:40:00.000Z"
+    }
+  ],
+  "wages": [
+    {
+      "id": "wag_1",
+      "jobId": "job_101",
+      "jobTitle": "Commercial Tower Masonry & Slab Team",
+      "workerUserId": "usr_worker_1",
+      "workerName": "Ramesh Kumar (Demo Worker)",
+      "employerUserId": "usr_employer_1",
+      "employerName": "Deccan Civil Works Pvt. Ltd. (Demo)",
+      "dailyWage": 850,
+      "approvedDays": 2,
+      "adjustmentAmount": 150,
+      "adjustmentReason": "Approved evening concrete curing bonus (Demo)",
+      "grossPayable": 1850,
+      "paidAmount": 1000,
+      "pendingAmount": 850,
+      "workCompleted": false,
+      "updatedAt": "2026-12-27T18:00:00.000Z"
+    },
+    {
+      "id": "wag_2",
+      "jobId": "job_104",
+      "jobTitle": "Corporate Hospitality & Lobby Housekeeping Team",
+      "workerUserId": "usr_worker_2",
+      "workerName": "Lakshmi Devi (Demo)",
+      "employerUserId": "usr_employer_2",
+      "employerName": "Kaveri Facility Services (Demo)",
+      "dailyWage": 680,
+      "approvedDays": 1,
+      "adjustmentAmount": 0,
+      "adjustmentReason": "",
+      "grossPayable": 680,
+      "paidAmount": 680,
+      "pendingAmount": 0,
+      "workCompleted": false,
+      "updatedAt": "2026-12-27T17:00:00.000Z"
+    }
+  ],
+  "payments": [
+    {
+      "id": "pay_1",
+      "wageRecordId": "wag_1",
+      "jobTitle": "Commercial Tower Masonry & Slab Team",
+      "workerUserId": "usr_worker_1",
+      "workerName": "Ramesh Kumar (Demo Worker)",
+      "employerUserId": "usr_employer_1",
+      "employerName": "Deccan Civil Works Pvt. Ltd. (Demo)",
+      "receiptNo": "WB-RCPT-2026-001",
+      "amount": 1000,
+      "paymentMethod": "UPI (Recorded)",
+      "referenceNote": "Recorded partial payout for 26 Dec shift & bonus (Demo)",
+      "recordedAt": "2026-12-26T18:45:00.000Z",
+      "recordedByName": "Vikram Deshmukh (Demo Employer)"
+    },
+    {
+      "id": "pay_2",
+      "wageRecordId": "wag_2",
+      "jobTitle": "Corporate Hospitality & Lobby Housekeeping Team",
+      "workerUserId": "usr_worker_2",
+      "workerName": "Lakshmi Devi (Demo)",
+      "employerUserId": "usr_employer_2",
+      "employerName": "Kaveri Facility Services (Demo)",
+      "receiptNo": "WB-RCPT-2026-002",
+      "amount": 680,
+      "paymentMethod": "Cash",
+      "referenceNote": "Recorded daily shift wage hand-off (Demo)",
+      "recordedAt": "2026-12-27T17:10:00.000Z",
+      "recordedByName": "Meera Nair (Demo Employer)"
+    }
+  ],
+  "notifications": [
+    {
+      "id": "not_ab5d600dd4a3",
+      "userId": "usr_employer_1",
+      "title": "Employer Access Restored",
+      "message": "Your WorkBridge employer access has been restored by the Verification Manager.",
+      "category": "Verification Update",
+      "channel": "in_app",
+      "isRead": false,
+      "createdAt": "2026-12-31T05:30:23.613Z"
+    },
+    {
+      "id": "not_95b33e3a11d1",
+      "userId": "usr_employer_1",
+      "title": "Employer Access Revoked",
+      "message": "Your employer access has been revoked: RBAC live verification revoke check.. Historical records remain preserved.",
+      "category": "Verification Update",
+      "channel": "in_app",
+      "isRead": false,
+      "createdAt": "2026-12-31T05:30:23.603Z"
+    },
+    {
+      "id": "not_e25f86ccd5d9",
+      "userId": "usr_worker_1",
+      "title": "Ticket WB-TKT-101 Status: Assigned",
+      "message": "Your support request \"Clarification on overtime calculation for 26 Dec\" is now marked Assigned.",
+      "category": "Support Update",
+      "channel": "in_app",
+      "isRead": false,
+      "createdAt": "2026-12-31T05:30:23.537Z"
+    },
+    {
+      "id": "not_f447a6895b44",
+      "userId": "usr_worker_1",
+      "title": "Ticket WB-TKT-101 Status: Resolved",
+      "message": "Your support request \"Clarification on overtime calculation for 26 Dec\" is now marked Resolved.",
+      "category": "Support Update",
+      "channel": "in_app",
+      "isRead": false,
+      "createdAt": "2026-12-31T05:30:23.523Z"
+    },
+    {
+      "id": "not_447013333107",
+      "userId": "usr_employer_3",
+      "title": "Verification Approved",
+      "message": "Your WorkBridge profile verification has been approved.",
+      "category": "Verification Update",
+      "channel": "in_app",
+      "isRead": false,
+      "createdAt": "2026-12-31T04:41:15.577Z"
+    },
+    {
+      "id": "not_1",
+      "userId": "usr_worker_1",
+      "title": "Selection Confirmed",
+      "message": "You were selected for Commercial Tower Masonry & Slab Team at Deccan Civil Works Pvt. Ltd. (Demo).",
+      "category": "Selection Confirmation",
+      "channel": "in_app",
+      "isRead": false,
+      "createdAt": "2026-12-22T14:05:00.000Z"
+    },
+    {
+      "id": "not_2",
+      "userId": "usr_worker_1",
+      "title": "Urgent Job Nearby",
+      "message": "New urgent opening in Peenya Industrial Belt: Hospital Wing Pipe Fitting (₹920/day).",
+      "category": "Urgent Job Alert",
+      "channel": "in_app",
+      "isRead": false,
+      "createdAt": "2026-12-26T15:45:00.000Z"
+    },
+    {
+      "id": "not_3",
+      "userId": "usr_employer_1",
+      "title": "Attendance Approved",
+      "message": "Daily shift attendance recorded for Ramesh Kumar (Demo Worker) on 27 Dec 2026.",
+      "category": "Attendance Update",
+      "channel": "in_app",
+      "isRead": false,
+      "createdAt": "2026-12-27T17:25:00.000Z"
+    }
+  ],
+  "notificationTemplates": [
+    {
+      "id": "tpl_1",
+      "code": "URGENT_JOB_ALERT",
+      "title": "Urgent Job Alert",
+      "channel": "in_app",
+      "bodyTemplate": "Urgent hiring for {{jobTitle}} in {{city}} at ₹{{dailyWage}}/day. Joining {{joiningDate}}."
+    },
+    {
+      "id": "tpl_2",
+      "code": "SELECTION_CONFIRMATION",
+      "title": "Selection Confirmation",
+      "channel": "in_app",
+      "bodyTemplate": "Congratulations! You have been selected for {{jobTitle}} with {{employerName}}."
+    },
+    {
+      "id": "tpl_3",
+      "code": "WAGE_RECORDED",
+      "title": "Wage Payment Recorded",
+      "channel": "in_app",
+      "bodyTemplate": "A wage payment of ₹{{amount}} has been recorded under receipt {{receiptNo}}."
+    }
+  ],
+  "complaints": [
+    {
+      "id": "cmp_1",
+      "ticketNo": "WB-TKT-101",
+      "submittedByUserId": "usr_worker_1",
+      "submittedByName": "Ramesh Kumar (Demo Worker)",
+      "submittedByRole": "worker",
+      "relatedJobId": "job_101",
+      "relatedJobTitle": "Commercial Tower Masonry & Slab Team",
+      "subject": "Clarification on overtime calculation for 26 Dec",
+      "description": "Worked 1 hour beyond standard 5 PM schedule during curing. Requesting confirmation of recorded bonus.",
+      "status": "Assigned",
+      "priority": "Medium",
+      "createdAt": "2026-12-27T09:10:00.000Z",
+      "updatedAt": "2026-12-31T05:30:23.537Z",
+      "category": "Wage / Payment",
+      "messages": [
+        {
+          "id": "msg_init_cmp_1",
+          "complaintId": "cmp_1",
+          "senderId": "usr_worker_1",
+          "senderName": "Ramesh Kumar (Demo Worker)",
+          "senderRole": "worker",
+          "body": "Worked 1 hour beyond standard 5 PM schedule during curing. Requesting confirmation of recorded bonus.",
+          "isInternal": false,
+          "attachments": [],
+          "createdAt": "2026-12-27T09:10:00.000Z"
+        }
+      ],
+      "assignedToUserId": "usr_demo_support_mgr",
+      "assignedToName": "Anjali Menon",
+      "resolvedAt": "2026-12-31T05:30:23.523Z",
+      "resolutionNote": "Verified RBAC resolution test."
+    },
+    {
+      "id": "cmp_2",
+      "ticketNo": "WB-TKT-102",
+      "submittedByUserId": "usr_employer_3",
+      "submittedByName": "Shree Logistics Hub (Demo)",
+      "submittedByRole": "employer",
+      "relatedJobId": "job_103",
+      "relatedJobTitle": "Fulfillment Center Parcel Sorters & Loaders",
+      "subject": "Verification review status inquiry",
+      "description": "Uploaded Shop & Establishment License on 04 Dec. Requesting update on verification badge.",
+      "status": "In Progress",
+      "priority": "High",
+      "resolutionNote": "Verification checklist review scheduled.",
+      "createdAt": "2026-12-26T11:30:00.000Z",
+      "updatedAt": "2026-12-27T10:00:00.000Z",
+      "category": "Verification",
+      "messages": [
+        {
+          "id": "msg_init_cmp_2",
+          "complaintId": "cmp_2",
+          "senderId": "usr_employer_3",
+          "senderName": "Shree Logistics Hub (Demo)",
+          "senderRole": "employer",
+          "body": "Uploaded Shop & Establishment License on 04 Dec. Requesting update on verification badge.",
+          "isInternal": false,
+          "attachments": [],
+          "createdAt": "2026-12-26T11:30:00.000Z"
+        },
+        {
+          "id": "msg_res_cmp_2",
+          "complaintId": "cmp_2",
+          "senderId": "system",
+          "senderName": "WorkBridge Support",
+          "senderRole": "support_manager",
+          "body": "Verification checklist review scheduled.",
+          "isInternal": false,
+          "createdAt": "2026-12-27T10:00:00.000Z"
+        }
+      ],
+      "firstResponseAt": "2026-12-27T10:00:00.000Z"
+    },
+    {
+      "id": "cmp_demo_worker_wage",
+      "ticketNo": "WB-SUP-2041",
+      "submittedByUserId": "usr_worker_1",
+      "submittedByName": "Ramesh Kumar (Demo Worker)",
+      "submittedByRole": "worker",
+      "category": "Wage / Payment",
+      "subject": "Overtime hours missing from weekly wage summary",
+      "description": "I worked 2 extra hours on Tuesday and Wednesday at the Peenya plumbing site, but my wage slip only shows standard shift hours.",
+      "status": "In Progress",
+      "priority": "High",
+      "assignedToUserId": "usr_demo_support_mgr",
+      "assignedToName": "Anjali Menon",
+      "escalated": false,
+      "messages": [
+        {
+          "id": "msg_dw_1",
+          "complaintId": "cmp_demo_worker_wage",
+          "senderId": "usr_worker_1",
+          "senderName": "Ramesh Kumar (Demo Worker)",
+          "senderRole": "worker",
+          "body": "I worked 2 extra hours on Tuesday and Wednesday at the Peenya plumbing site, but my wage slip only shows standard shift hours.",
+          "isInternal": false,
+          "createdAt": "2026-12-28T09:15:00.000Z"
+        },
+        {
+          "id": "msg_dw_2",
+          "complaintId": "cmp_demo_worker_wage",
+          "senderId": "usr_demo_support_mgr",
+          "senderName": "Anjali Menon",
+          "senderRole": "support_manager",
+          "body": "Internal check: verified attendance sheet with site supervisor. Pending employer confirmation of 4 overtime hours.",
+          "isInternal": true,
+          "createdAt": "2026-12-28T10:05:00.000Z"
+        },
+        {
+          "id": "msg_dw_3",
+          "complaintId": "cmp_demo_worker_wage",
+          "senderId": "usr_demo_support_mgr",
+          "senderName": "Anjali Menon",
+          "senderRole": "support_manager",
+          "body": "Thank you Ramesh. We are reviewing your attendance logs with Deccan Civil Works and will update you today.",
+          "isInternal": false,
+          "createdAt": "2026-12-28T10:20:00.000Z"
+        }
+      ],
+      "firstResponseAt": "2026-12-28T10:05:00.000Z",
+      "createdAt": "2026-12-28T09:15:00.000Z",
+      "updatedAt": "2026-12-28T10:20:00.000Z"
+    },
+    {
+      "id": "cmp_demo_emp_verif",
+      "ticketNo": "WB-SUP-2042",
+      "submittedByUserId": "usr_employer_1",
+      "submittedByName": "Vikram Deshmukh (Demo Employer)",
+      "submittedByRole": "employer",
+      "category": "Verification",
+      "subject": "Question about changes requested on Night Shift Security job",
+      "description": "We received a Changes Required notice. Can we add split shift timings and keep the same job ID?",
+      "status": "Awaiting User",
+      "priority": "Medium",
+      "assignedToUserId": "usr_demo_support_mgr",
+      "assignedToName": "Anjali Menon",
+      "escalated": false,
+      "messages": [
+        {
+          "id": "msg_de_1",
+          "complaintId": "cmp_demo_emp_verif",
+          "senderId": "usr_employer_1",
+          "senderName": "Vikram Deshmukh (Demo Employer)",
+          "senderRole": "employer",
+          "body": "We received a Changes Required notice. Can we add split shift timings and keep the same job ID?",
+          "isInternal": false,
+          "createdAt": "2026-12-28T11:30:00.000Z"
+        },
+        {
+          "id": "msg_de_2",
+          "complaintId": "cmp_demo_emp_verif",
+          "senderId": "usr_demo_support_mgr",
+          "senderName": "Anjali Menon",
+          "senderRole": "support_manager",
+          "body": "Yes! Open Manage Jobs and click Edit & Resubmit. Please include exact start/end times and your weekly off schedule.",
+          "isInternal": false,
+          "isInfoRequest": true,
+          "createdAt": "2026-12-28T11:55:00.000Z"
+        }
+      ],
+      "firstResponseAt": "2026-12-28T11:55:00.000Z",
+      "createdAt": "2026-12-28T11:30:00.000Z",
+      "updatedAt": "2026-12-28T11:55:00.000Z"
+    },
+    {
+      "id": "cmp_demo_escalated",
+      "ticketNo": "WB-SUP-2043",
+      "submittedByUserId": "usr_worker_1",
+      "submittedByName": "Ramesh Kumar (Demo Worker)",
+      "submittedByRole": "worker",
+      "category": "Safety / Conduct",
+      "subject": "Safety harness shortage reported at site gate",
+      "description": "Two workers were asked to inspect an elevated scaffold without certified harnesses.",
+      "status": "Pending",
+      "priority": "High",
+      "assignedToUserId": "usr_demo_support_mgr",
+      "assignedToName": "Anjali Menon",
+      "escalated": true,
+      "escalationNote": "Escalated to Super Admin for urgent safety compliance review.",
+      "messages": [
+        {
+          "id": "msg_esc_1",
+          "complaintId": "cmp_demo_escalated",
+          "senderId": "usr_worker_1",
+          "senderName": "Ramesh Kumar (Demo Worker)",
+          "senderRole": "worker",
+          "body": "Two workers were asked to inspect an elevated scaffold without certified harnesses.",
+          "isInternal": false,
+          "createdAt": "2026-12-29T07:40:00.000Z"
+        },
+        {
+          "id": "msg_esc_2",
+          "complaintId": "cmp_demo_escalated",
+          "senderId": "usr_demo_support_mgr",
+          "senderName": "Anjali Menon",
+          "senderRole": "support_manager",
+          "body": "Flagged high severity and escalated to Super Admin immediately.",
+          "isInternal": true,
+          "createdAt": "2026-12-29T07:50:00.000Z"
+        }
+      ],
+      "firstResponseAt": "2026-12-29T07:50:00.000Z",
+      "createdAt": "2026-12-29T07:40:00.000Z",
+      "updatedAt": "2026-12-29T07:50:00.000Z"
+    }
+  ],
+  "verificationHistory": [
+    {
+      "id": "vh_443801e717fa",
+      "subjectType": "employer",
+      "subjectId": "usr_employer_1",
+      "subjectName": "Deccan Civil Works Pvt. Ltd. (Demo)",
+      "reviewedByName": "Prakash Shetty",
+      "decision": "restored",
+      "checklist": [],
+      "reason": "Restored after RBAC verification test.",
+      "decidedAt": "2026-12-31T05:30:23.613Z"
+    },
+    {
+      "id": "vh_918666896657",
+      "subjectType": "employer",
+      "subjectId": "usr_employer_1",
+      "subjectName": "Deccan Civil Works Pvt. Ltd. (Demo)",
+      "reviewedByName": "Prakash Shetty",
+      "decision": "revoked",
+      "checklist": [],
+      "reason": "RBAC live verification revoke check.",
+      "decidedAt": "2026-12-31T05:30:23.603Z"
+    },
+    {
+      "id": "vh_03928de664fe",
+      "subjectType": "employer",
+      "subjectId": "usr_employer_3",
+      "subjectName": "Shree Logistics Hub (Demo)",
+      "reviewedByName": "Nandini Deshmukh",
+      "decision": "approved",
+      "checklist": [
+        "Profile data reviewed",
+        "Document number checked",
+        "Contact consistent"
+      ],
+      "reason": "Verified by review team.",
+      "decidedAt": "2026-12-31T04:41:15.577Z"
+    },
+    {
+      "id": "vh_1",
+      "subjectType": "worker",
+      "subjectId": "usr_worker_1",
+      "subjectName": "Ramesh Kumar (Demo Worker)",
+      "reviewedByName": "System Seed (Demo)",
+      "decision": "approved",
+      "checklist": [
+        "Identity proof legible",
+        "Mobile OTP matched",
+        "Category skills aligned"
+      ],
+      "reason": "All sample verification checks passed.",
+      "decidedAt": "2026-11-06T12:00:00.000Z"
+    },
+    {
+      "id": "vh_2",
+      "subjectType": "employer",
+      "subjectId": "usr_employer_1",
+      "subjectName": "Deccan Civil Works Pvt. Ltd. (Demo)",
+      "reviewedByName": "System Seed (Demo)",
+      "decision": "approved",
+      "checklist": [
+        "GST document uploaded",
+        "Address consistent",
+        "Contact verified"
+      ],
+      "reason": "Sample business verification completed.",
+      "decidedAt": "2026-10-21T14:30:00.000Z"
+    }
+  ],
+  "auditLogs": [
+    {
+      "id": "aud_e065b4ffb871",
+      "actorUserId": "usr_demo_super_admin",
+      "actorName": "Harishankar Kulkarni",
+      "actorRole": "super_admin",
+      "action": "USER_LOGOUT",
+      "entityType": "user",
+      "module": "Accounts & Auth",
+      "entityId": "usr_demo_super_admin",
+      "details": "User signed out and session invalidated.",
+      "status": "success",
+      "createdAt": "2026-12-31T05:30:23.980Z"
+    },
+    {
+      "id": "aud_39b8b876beaa",
+      "actorUserId": "usr_worker_1",
+      "actorName": "Ramesh Kumar (Demo Worker)",
+      "actorRole": "worker",
+      "action": "USER_LOGOUT",
+      "entityType": "user",
+      "module": "Accounts & Auth",
+      "entityId": "usr_worker_1",
+      "details": "User signed out and session invalidated.",
+      "status": "success",
+      "createdAt": "2026-12-31T05:30:23.972Z"
+    },
+    {
+      "id": "aud_3f4dc418e99b",
+      "actorUserId": "usr_worker_1",
+      "actorName": "Ramesh Kumar (Demo Worker)",
+      "actorRole": "worker",
+      "action": "WORKER_PROFILE_UPDATED",
+      "entityType": "worker",
+      "module": "Workers",
+      "entityId": "usr_worker_1",
+      "details": "Ramesh Kumar (Demo Worker) updated worker profile.",
+      "status": "success",
+      "createdAt": "2026-12-31T05:30:23.933Z"
+    },
+    {
+      "id": "aud_d3d593610dca",
+      "actorUserId": "usr_demo_super_admin",
+      "actorName": "Harishankar Kulkarni",
+      "actorRole": "super_admin",
+      "action": "ADMIN_ACCESS_REVOKED",
+      "entityType": "user",
+      "module": "Accounts & Auth",
+      "entityId": "usr_adm_ca548ed1995a",
+      "details": "Updated admin rbac_test_admin_1798695023649@workbridge.demo (status->inactive, sessions_revoked) Reason: RBAC test cleanup",
+      "status": "success",
+      "createdAt": "2026-12-31T05:30:23.925Z"
+    },
+    {
+      "id": "aud_3b2918f2afa9",
+      "actorUserId": "usr_adm_ca548ed1995a",
+      "actorName": "Test Pending Admin",
+      "actorRole": "admin",
+      "action": "ADMIN_LOGIN",
+      "entityType": "user",
+      "module": "Accounts & Auth",
+      "entityId": "usr_adm_ca548ed1995a",
+      "details": "admin signed in via admin portal.",
+      "status": "success",
+      "createdAt": "2026-12-31T05:30:23.908Z"
+    },
+    {
+      "id": "aud_86fd684e2f2d",
+      "actorUserId": "usr_demo_super_admin",
+      "actorName": "Harishankar Kulkarni",
+      "actorRole": "super_admin",
+      "action": "ADMIN_APPROVED",
+      "entityType": "user",
+      "module": "Accounts & Auth",
+      "entityId": "usr_adm_ca548ed1995a",
+      "details": "Updated admin rbac_test_admin_1798695023649@workbridge.demo (status->active)",
+      "status": "success",
+      "createdAt": "2026-12-31T05:30:23.826Z"
+    },
+    {
+      "id": "aud_53919206a45f",
+      "actorUserId": "usr_demo_super_admin",
+      "actorName": "Harishankar Kulkarni",
+      "actorRole": "super_admin",
+      "action": "ADMIN_REQUEST_CREATED",
+      "entityType": "user",
+      "module": "Accounts & Auth",
+      "entityId": "usr_adm_ca548ed1995a",
+      "details": "Created admin (pending_verification): rbac_test_admin_1798695023649@workbridge.demo",
+      "status": "success",
+      "createdAt": "2026-12-31T05:30:23.732Z"
+    },
+    {
+      "id": "aud_c4779eecffdd",
+      "actorUserId": "usr_demo_super_admin",
+      "actorName": "Harishankar Kulkarni",
+      "actorRole": "super_admin",
+      "action": "EMPLOYER_VERIFICATION_DENIED",
+      "entityType": "employer",
+      "module": "Employers",
+      "entityId": "usr_employer_1",
+      "details": "Unauthorized attempt by super_admin to decide employer verification.",
+      "status": "denied",
+      "createdAt": "2026-12-31T05:30:23.640Z"
+    },
+    {
+      "id": "aud_00e8bcf6df50",
+      "actorUserId": "usr_demo_admin",
+      "actorName": "Nandini Deshmukh",
+      "actorRole": "admin",
+      "action": "EMPLOYER_VERIFICATION_DENIED",
+      "entityType": "employer",
+      "module": "Employers",
+      "entityId": "usr_employer_1",
+      "details": "Unauthorized attempt by admin to decide employer verification.",
+      "status": "denied",
+      "createdAt": "2026-12-31T05:30:23.635Z"
+    },
+    {
+      "id": "aud_d85f42182b34",
+      "actorUserId": "usr_demo_super_admin",
+      "actorName": "Harishankar Kulkarni",
+      "actorRole": "super_admin",
+      "action": "EMPLOYER_ACCESS_CHANGE_DENIED",
+      "entityType": "employer",
+      "module": "Employers",
+      "entityId": "usr_employer_1",
+      "details": "Unauthorized attempt by super_admin to modify employer access/verification.",
+      "status": "denied",
+      "createdAt": "2026-12-31T05:30:23.631Z"
+    },
+    {
+      "id": "aud_6bf301bde00a",
+      "actorUserId": "usr_demo_admin",
+      "actorName": "Nandini Deshmukh",
+      "actorRole": "admin",
+      "action": "EMPLOYER_ACCESS_CHANGE_DENIED",
+      "entityType": "employer",
+      "module": "Employers",
+      "entityId": "usr_employer_1",
+      "details": "Unauthorized attempt by admin to modify employer access/verification.",
+      "status": "denied",
+      "createdAt": "2026-12-31T05:30:23.626Z"
+    },
+    {
+      "id": "aud_c4cf7af4c398",
+      "actorUserId": "usr_demo_verification_mgr",
+      "actorName": "Prakash Shetty",
+      "actorRole": "verification_manager",
+      "action": "EMPLOYER_RESTORED",
+      "entityType": "employer",
+      "module": "Employers",
+      "entityId": "usr_employer_1",
+      "details": "Deccan Civil Works Pvt. Ltd. (Demo) → restored. Restored after RBAC verification test.",
+      "status": "success",
+      "createdAt": "2026-12-31T05:30:23.613Z"
+    },
+    {
+      "id": "aud_76a5e27263c2",
+      "actorUserId": "usr_demo_verification_mgr",
+      "actorName": "Prakash Shetty",
+      "actorRole": "verification_manager",
+      "action": "EMPLOYER_REVOKED",
+      "entityType": "employer",
+      "module": "Employers",
+      "entityId": "usr_employer_1",
+      "details": "Deccan Civil Works Pvt. Ltd. (Demo) → revoked. RBAC live verification revoke check.",
+      "status": "success",
+      "createdAt": "2026-12-31T05:30:23.603Z"
+    },
+    {
+      "id": "aud_8f0a184378e4",
+      "actorUserId": "usr_demo_admin",
+      "actorName": "Nandini Deshmukh",
+      "actorRole": "admin",
+      "action": "COMPLAINT_MUTATION_DENIED",
+      "entityType": "complaint",
+      "module": "Support & Complaints",
+      "entityId": "cmp_1",
+      "details": "Unauthorized attempt by admin to modify complaint cmp_1.",
+      "status": "denied",
+      "createdAt": "2026-12-31T05:30:23.560Z"
+    },
+    {
+      "id": "aud_f63dfedaa424",
+      "actorUserId": "usr_demo_admin",
+      "actorName": "Nandini Deshmukh",
+      "actorRole": "admin",
+      "action": "COMPLAINTS_ACCESS_DENIED",
+      "entityType": "complaint",
+      "module": "Support & Complaints",
+      "details": "Unauthorized attempt by admin to access /admin/complaints.",
+      "status": "denied",
+      "createdAt": "2026-12-31T05:30:23.556Z"
+    },
+    {
+      "id": "aud_f74d5703e35f",
+      "actorUserId": "usr_demo_super_admin",
+      "actorName": "Harishankar Kulkarni",
+      "actorRole": "super_admin",
+      "action": "COMPLAINT_MUTATION_DENIED",
+      "entityType": "complaint",
+      "module": "Support & Complaints",
+      "entityId": "cmp_1",
+      "details": "Unauthorized attempt by super_admin to modify complaint cmp_1.",
+      "status": "denied",
+      "createdAt": "2026-12-31T05:30:23.552Z"
+    },
+    {
+      "id": "aud_00af26c6af71",
+      "actorUserId": "usr_demo_support_mgr",
+      "actorName": "Anjali Menon",
+      "actorRole": "support_manager",
+      "action": "SUPPORT_TICKET_UPDATED",
+      "entityType": "complaint",
+      "module": "Support & Complaints",
+      "entityId": "cmp_1",
+      "details": "WB-TKT-101 updated (Assigned, Medium)",
+      "status": "success",
+      "createdAt": "2026-12-31T05:30:23.537Z"
+    },
+    {
+      "id": "aud_c8c7fbe594db",
+      "actorUserId": "usr_demo_support_mgr",
+      "actorName": "Anjali Menon",
+      "actorRole": "support_manager",
+      "action": "SUPPORT_ASSIGNMENT_DENIED",
+      "entityType": "complaint",
+      "module": "Support & Complaints",
+      "entityId": "cmp_1",
+      "details": "Blocked attempt to reassign WB-TKT-101 to another staff account.",
+      "status": "denied",
+      "createdAt": "2026-12-31T05:30:23.530Z"
+    },
+    {
+      "id": "aud_e3e18e67dc89",
+      "actorUserId": "usr_demo_support_mgr",
+      "actorName": "Anjali Menon",
+      "actorRole": "support_manager",
+      "action": "SUPPORT_TICKET_UPDATED",
+      "entityType": "complaint",
+      "module": "Support & Complaints",
+      "entityId": "cmp_1",
+      "details": "WB-TKT-101 updated (Resolved, Medium)",
+      "status": "success",
+      "createdAt": "2026-12-31T05:30:23.523Z"
+    },
+    {
+      "id": "aud_6652abe71654",
+      "actorUserId": "usr_demo_support_mgr",
+      "actorName": "Anjali Menon",
+      "actorRole": "support_manager",
+      "action": "SUPPORT_TICKET_VIEWED",
+      "entityType": "complaint",
+      "module": "Support & Complaints",
+      "entityId": "cmp_1",
+      "details": "Viewed ticket WB-TKT-101",
+      "status": "success",
+      "createdAt": "2026-12-31T05:30:23.513Z"
+    },
+    {
+      "id": "aud_1745c916a226",
+      "actorUserId": "usr_demo_support_mgr",
+      "actorName": "Anjali Menon",
+      "actorRole": "support_manager",
+      "action": "DEMO_ACCOUNT_LOGIN",
+      "entityType": "user",
+      "module": "Accounts & Auth",
+      "entityId": "usr_demo_support_mgr",
+      "details": "support_manager signed in using seeded demo account.",
+      "status": "success",
+      "createdAt": "2026-12-31T05:30:23.471Z"
+    },
+    {
+      "id": "aud_d42634789c41",
+      "actorUserId": "usr_demo_verification_mgr",
+      "actorName": "Prakash Shetty",
+      "actorRole": "verification_manager",
+      "action": "DEMO_ACCOUNT_LOGIN",
+      "entityType": "user",
+      "module": "Accounts & Auth",
+      "entityId": "usr_demo_verification_mgr",
+      "details": "verification_manager signed in using seeded demo account.",
+      "status": "success",
+      "createdAt": "2026-12-31T05:30:23.464Z"
+    },
+    {
+      "id": "aud_824155481cbe",
+      "actorUserId": "usr_demo_admin",
+      "actorName": "Nandini Deshmukh",
+      "actorRole": "admin",
+      "action": "DEMO_ACCOUNT_LOGIN",
+      "entityType": "user",
+      "module": "Accounts & Auth",
+      "entityId": "usr_demo_admin",
+      "details": "admin signed in using seeded demo account.",
+      "status": "success",
+      "createdAt": "2026-12-31T05:30:23.456Z"
+    },
+    {
+      "id": "aud_75822d4a54df",
+      "actorUserId": "usr_demo_super_admin",
+      "actorName": "Harishankar Kulkarni",
+      "actorRole": "super_admin",
+      "action": "DEMO_ACCOUNT_LOGIN",
+      "entityType": "user",
+      "module": "Accounts & Auth",
+      "entityId": "usr_demo_super_admin",
+      "details": "super_admin signed in using seeded demo account.",
+      "status": "success",
+      "createdAt": "2026-12-31T05:30:23.431Z"
+    },
+    {
+      "id": "aud_162491ed0c45",
+      "actorUserId": "usr_demo_admin",
+      "actorName": "Nandini Deshmukh",
+      "action": "USER_LOGOUT",
+      "entityType": "user",
+      "entityId": "usr_demo_admin",
+      "details": "User signed out and session invalidated.",
+      "createdAt": "2026-12-31T04:45:15.749Z"
+    },
+    {
+      "id": "aud_27505cb84712",
+      "actorUserId": "usr_demo_admin",
+      "actorName": "Nandini Deshmukh",
+      "action": "COMPLAINT_UPDATED",
+      "entityType": "complaint",
+      "entityId": "cmp_1",
+      "details": "WB-TKT-101 updated to Assigned",
+      "createdAt": "2026-12-31T04:41:33.950Z"
+    },
+    {
+      "id": "aud_e452f0f6189d",
+      "actorUserId": "usr_demo_admin",
+      "actorName": "Nandini Deshmukh",
+      "action": "COMPLAINT_UPDATED",
+      "entityType": "complaint",
+      "entityId": "cmp_1",
+      "details": "WB-TKT-101 updated to Assigned",
+      "createdAt": "2026-12-31T04:41:28.546Z"
+    },
+    {
+      "id": "aud_9b7156b6f720",
+      "actorUserId": "usr_demo_admin",
+      "actorName": "Nandini Deshmukh",
+      "action": "VERIFICATION_APPROVED",
+      "entityType": "employer",
+      "entityId": "usr_employer_3",
+      "details": "Shree Logistics Hub (Demo) verification approved. Verified by review team.",
+      "createdAt": "2026-12-31T04:41:15.577Z"
+    },
+    {
+      "id": "aud_0564eacf8b03",
+      "actorUserId": "usr_demo_admin",
+      "actorName": "Nandini Deshmukh",
+      "action": "DEMO_ACCOUNT_LOGIN",
+      "entityType": "user",
+      "entityId": "usr_demo_admin",
+      "details": "admin signed in using seeded demo account.",
+      "createdAt": "2026-12-31T04:40:55.391Z"
+    },
+    {
+      "id": "aud_89f09eb007e1",
+      "actorUserId": "usr_demo_verification_mgr",
+      "actorName": "Prakash Shetty",
+      "action": "DEMO_ACCOUNT_LOGIN",
+      "entityType": "user",
+      "entityId": "usr_demo_verification_mgr",
+      "details": "verification_manager signed in using seeded demo account.",
+      "createdAt": "2026-12-30T07:23:03.815Z"
+    },
+    {
+      "id": "aud_d7a62874d8d8",
+      "actorUserId": "usr_demo_support_mgr",
+      "actorName": "Anjali Menon",
+      "action": "DEMO_ACCOUNT_LOGIN",
+      "entityType": "user",
+      "entityId": "usr_demo_support_mgr",
+      "details": "support_manager signed in using seeded demo account.",
+      "createdAt": "2026-12-30T07:23:03.808Z"
+    },
+    {
+      "id": "aud_29426b9dfd7c",
+      "actorUserId": "usr_demo_support_mgr",
+      "actorName": "Anjali Menon",
+      "action": "ADMIN_LOGIN",
+      "entityType": "user",
+      "entityId": "usr_demo_support_mgr",
+      "details": "support_manager signed in via support portal.",
+      "createdAt": "2026-12-30T07:23:03.682Z"
+    },
+    {
+      "id": "aud_347f2a90e651",
+      "actorUserId": "usr_demo_verification_mgr",
+      "actorName": "Prakash Shetty",
+      "action": "ADMIN_LOGIN",
+      "entityType": "user",
+      "entityId": "usr_demo_verification_mgr",
+      "details": "verification_manager signed in via verification portal.",
+      "createdAt": "2026-12-30T07:23:03.631Z"
+    },
+    {
+      "id": "aud_1ac687099c31",
+      "actorUserId": "usr_demo_admin",
+      "actorName": "Nandini Deshmukh",
+      "action": "ADMIN_LOGIN",
+      "entityType": "user",
+      "entityId": "usr_demo_admin",
+      "details": "admin signed in via admin portal.",
+      "createdAt": "2026-12-30T07:23:03.553Z"
+    },
+    {
+      "id": "aud_1edb971ae9bc",
+      "actorUserId": "usr_demo_super_admin",
+      "actorName": "Harishankar Kulkarni",
+      "action": "ADMIN_LOGIN",
+      "entityType": "user",
+      "entityId": "usr_demo_super_admin",
+      "details": "super_admin signed in via admin portal.",
+      "createdAt": "2026-12-30T07:23:03.465Z"
+    },
+    {
+      "id": "aud_1",
+      "actorUserId": "usr_employer_1",
+      "actorName": "Vikram Deshmukh (Demo Employer)",
+      "action": "PAYMENT_RECORDED",
+      "entityType": "payment",
+      "entityId": "pay_1",
+      "details": "Recorded ₹1,000 payment (WB-RCPT-2026-001) for Ramesh Kumar (Demo Worker).",
+      "createdAt": "2026-12-26T18:45:00.000Z"
+    },
+    {
+      "id": "aud_2",
+      "actorUserId": "usr_employer_1",
+      "actorName": "Vikram Deshmukh (Demo Employer)",
+      "action": "WAGE_ADJUSTMENT",
+      "entityType": "wage",
+      "entityId": "wag_1",
+      "details": "Added ₹150 curing bonus adjustment to Ramesh Kumar (Demo Worker).",
+      "createdAt": "2026-12-27T18:00:00.000Z"
+    }
+  ],
+  "contactMessages": [],
+  "settings": {
+    "platformName": "WorkBridge",
+    "tagline": "Find • Hire • Work Together",
+    "supportEmail": "support@workbridge.in",
+    "supportPhone": "+91 80 4560 7890",
+    "officeAddress": "MG Road Business Centre, Bengaluru, Karnataka 560001",
+    "requireJobApproval": false,
+    "otpDemoMode": true,
+    "emailAlertsEnabled": false,
+    "smsAlertsEnabled": false,
+    "whatsappIntegrationStatus": "Not configured — requires approved API credentials",
+    "paymentGatewayStatus": "Manual payment recording only — bank/UPI transfer gateway not connected",
+    "termsSummary": "All workers and employers must provide accurate contact and work information. Wage payment records reflect employer-logged settlements.",
+    "privacySummary": "Identity documents are restricted strictly to authorized verification personnel and account owners."
+  },
+  "adminClaimed": true,
+  "__demoPasswordsSeeded_v2": true,
+  "jobTranslations": {
+    "job_101": {
+      "kn": {
+        "categoryName": "ನಿರ್ಮಾಣ ಕಾರ್ಮಿಕರು",
+        "employerName": "ಡೆಕ್ಕನ್ ಸಿವಿಲ್ ವರ್ಕ್ಸ್ ಪ್ರೈ. ಲಿ. (ಡೆಮೊ)",
+        "title": "ವಾಣಿಜ್ಯ ಕಟ್ಟಡದ ಗಾರೆ ಮತ್ತು ಸ್ಲ್ಯಾಬ್ ತಂಡ",
+        "description": "ವಾಣಿಜ್ಯ ಕಟ್ಟಡದ ಯೋಜನೆಯಲ್ಲಿ ಹಂತ-2ರ ಬ್ಲಾಕ್‌ವರ್ಕ್, ಪ್ಲಾಸ್ಟರಿಂಗ್ ಮತ್ತು ಕಾಂಕ್ರೀಟ್ ಕ್ಯೂರಿಂಗ್‌ಗಾಗಿ ನುರಿತ ಗಾರೆ ಕೆಲಸಗಾರರು ಮತ್ತು ಸೈಟ್ ಸಹಾಯಕರು ಬೇಕಾಗಿದ್ದಾರೆ.",
+        "locationLabel": "ವೈಟ್‌ಫೀಲ್ಡ್ ಐಟಿ ಕಾರಿಡಾರ್, ಬೆಂಗಳೂರು",
+        "city": "ಬೆಂಗಳೂರು",
+        "state": "ಕರ್ನಾಟಕ",
+        "requiredSkills": [
+          "ಗಾರೆ ಕೆಲಸ",
+          "ಸೆಂಟರಿಂಗ್",
+          "ಸುರಕ್ಷತಾ ನಿಯಮಗಳ ಪಾಲನೆ"
+        ],
+        "jobType": "ಬೃಹತ್ ಯೋಜನೆ",
+        "paymentFrequency": "ವಾರಕ್ಕೊಮ್ಮೆ",
+        "experienceRequired": "2+ ವರ್ಷಗಳು",
+        "workingHours": "ಬೆಳಿಗ್ಗೆ 8:00 - ಸಂಜೆ 5:00 (1 ಗಂಟೆ ವಿರಾಮ)",
+        "instructions": "ಲಭ್ಯವಿದ್ದರೆ ಸುರಕ್ಷತಾ ಬೂಟುಗಳನ್ನು ತರಬೇಕು. ಹೆಲ್ಮೆಟ್ ಮತ್ತು ರಿಫ್ಲೆಕ್ಟಿವ್ ವೆಸ್ಟ್‌ಗಳನ್ನು ಸೈಟ್ ಗೇಟ್‌ನಲ್ಲಿ ನೀಡಲಾಗುವುದು.",
+        "hash": "50859d012d4b566a"
+      },
+      "ta": {
+        "categoryName": "கட்டுமானத் தொழிலாளர்கள்",
+        "employerName": "டெக்கான் சிவில் ஒர்க்ஸ் பிரைவேட் லிமிடெட் (டெமோ)",
+        "title": "வணிகக் கட்டிட கொத்தனார் & தளக் குழு",
+        "description": "வணிகக் கட்டிடத் திட்டத்தின் இரண்டாம் கட்டச் சுவர் கட்டுதல், பூச்சு வேலை மற்றும் கான்கிரீட் நீர் தெளிப்புப் பணிகளுக்குத் திறமையான கொத்தனார்கள் மற்றும் தள உதவியாளர்கள் தேவை.",
+        "locationLabel": "ஒயிட்ஃபீல்ட் ஐடி காரிடார், பெங்களூரு",
+        "city": "பெங்களூரு",
+        "state": "கர்நாடகா",
+        "requiredSkills": [
+          "கொத்தனார் வேலை",
+          "சென்டரிங்",
+          "பாதுகாப்பு விதிமுறைகள்"
+        ],
+        "jobType": "மொத்தத் திட்டம்",
+        "paymentFrequency": "வாராந்திரம்",
+        "experienceRequired": "2+ ஆண்டுகள்",
+        "workingHours": "காலை 8:00 – மாலை 5:00 (1 மணி நேர இடைவேளை)",
+        "instructions": "பாதுகாப்பு காலணிகள் இருந்தால் கொண்டு வரவும். தலைக்கவசம் மற்றும் ஒளிரும் உடைகள் தள வாயிலில் வழங்கப்படும்.",
+        "hash": "50859d012d4b566a"
+      },
+      "hi": {
+        "categoryName": "निर्माण श्रमिक",
+        "employerName": "डेक्कन सिविल वर्क्स प्रा. लि. (डेमो)",
+        "title": "वाणिज्यिक टावर चिनाई और स्लैब टीम",
+        "description": "एक वाणिज्यिक टावर परियोजना में फेज-2 ब्लॉकवर्क, प्लास्टरिंग और कंक्रीट क्योरिंग के लिए कुशल राजमिस्त्री और साइट सहायकों की आवश्यकता है।",
+        "locationLabel": "व्हाइटफील्ड आईटी कॉरिडोर, बेंगलुरु",
+        "city": "बेंगलुरु",
+        "state": "कर्नाटक",
+        "requiredSkills": [
+          "चिनाई",
+          "सेंटरिंग",
+          "सुरक्षा अनुपालन"
+        ],
+        "jobType": "थोक परियोजना",
+        "paymentFrequency": "साप्ताहिक",
+        "experienceRequired": "2+ वर्ष",
+        "workingHours": "सुबह 8:00 – शाम 5:00 (1 घंटे का ब्रेक)",
+        "instructions": "यदि उपलब्ध हों तो सुरक्षा जूते साथ लाएं। साइट के गेट पर हेलमेट और रिफ्लेक्टिव जैकेट दिए जाएंगे।",
+        "hash": "50859d012d4b566a"
+      },
+      "te": {
+        "categoryName": "నిర్మాణ కార్మికులు",
+        "employerName": "డెక్కన్ సివిల్ వర్క్స్ ప్రై. లి. (డెమో)",
+        "title": "కమర్షియల్ టవర్ తాపీ పని మరియు స్లాబ్ బృందం",
+        "description": "కమర్షియల్ టవర్ ప్రాజెక్ట్‌లో ఫేజ్-2 బ్లాక్‌వర్క్, ప్లాస్టరింగ్ మరియు కాంక్రీట్ క్యూరింగ్ కోసం నైపుణ్యం కలిగిన తాపీ మేస్త్రీలు మరియు సైట్ హెల్పర్లు అవసరం.",
+        "locationLabel": "వైట్‌ఫీల్డ్ ఐటీ కారిడార్, బెంగళూరు",
+        "city": "బెంగళూరు",
+        "state": "కర్ణాటక",
+        "requiredSkills": [
+          "తాపీ పని",
+          "సెంటరింగ్",
+          "భద్రతా నిబంధనల పాటన"
+        ],
+        "jobType": "బల్క్ ప్రాజెక్ట్",
+        "paymentFrequency": "వారానికొకసారి",
+        "experienceRequired": "2+ సంవత్సరాలు",
+        "workingHours": "ఉదయం 8:00 – సాయంత్రం 5:00 (1 గంట విరామం)",
+        "instructions": "అందుబాటులో ఉంటే సేఫ్టీ బూట్లు తీసుకురండి. హెల్మెట్లు మరియు రిఫ్లెక్టివ్ వెస్ట్‌లు సైట్ గేట్ వద్ద ఇవ్వబడతాయి.",
+        "hash": "50859d012d4b566a"
+      },
+      "ml": {
+        "categoryName": "നിർമ്മാണ തൊഴിലാളികൾ",
+        "employerName": "ഡെക്കാൻ സിവിൽ വർക്സ് പ്രൈവറ്റ് ലിമിറ്റഡ് (ഡെമോ)",
+        "title": "വാണിജ്യ കെട്ടിട നിർമ്മാണത്തിനായി മേസൺ & സ്ലാബ് ടീം",
+        "description": "ഒരു വാണിജ്യ ടവർ പ്രോജക്റ്റിന്റെ രണ്ടാം ഘട്ട ബ്ലോക്ക് വർക്ക്, പ്ലാസ്റ്ററിംഗ്, കോൺക്രീറ്റ് ക്യൂറിംഗ് എന്നിവയ്ക്കായി പരിചയസമ്പന്നരായ മേസൺമാരെയും സൈറ്റ് സഹായികളെയും ആവശ്യമുണ്ട്.",
+        "locationLabel": "വൈറ്റ്ഫീൽഡ് ഐടി കോറിഡോർ, ബെംഗളൂരു",
+        "city": "ബെംഗളൂരു",
+        "state": "കർണാടക",
+        "requiredSkills": [
+          "മേസൺറി",
+          "സെന്ററിംഗ്",
+          "സുരക്ഷാ മാനദണ്ഡങ്ങൾ"
+        ],
+        "jobType": "ബൾക്ക് പ്രോജക്റ്റ്",
+        "paymentFrequency": "ആഴ്ചയിലൊരിക്കൽ",
+        "experienceRequired": "2+ വർഷം",
+        "workingHours": "രാവിലെ 8:00 – വൈകുന്നേരം 5:00 (1 മണിക്കൂർ ഇടവേള)",
+        "instructions": "ലഭ്യമാണെങ്കിൽ സേഫ്റ്റി ബൂട്ടുകൾ കൊണ്ടുവരിക. ഹെൽമെറ്റുകളും റിഫ്ലെക്ടീവ് വെസ്റ്റുകളും സൈറ്റ് ഗേറ്റിൽ നൽകുന്നതാണ്.",
+        "hash": "50859d012d4b566a"
+      }
+    },
+    "job_102": {
+      "kn": {
+        "categoryName": "ಎಲೆಕ್ಟ್ರिशಿಯನ್ಸ್",
+        "employerName": "ಕಾವೇರಿ ಫೆಸಿಲಿಟಿ ಸರ್ವೀಸಸ್ (ಡೆಮೊ)",
+        "title": "ಕೈಗಾರಿಕಾ ಎಲ್‍ಟಿ ಪ್ಯಾನಲ್ ನಿರ್ವಹಣಾ ಎಲೆಕ್ಟ್ರಿಷಿಯನ್ಸ್",
+        "description": "ವಿತರಣಾ ಬೋರ್ಡ್‌ಗಳನ್ನು ಪರಿಶೀಲಿಸಲು, ಎಂಸಿಬಿಗಳನ್ನು ಬದಲಾಯಿಸಲು ಮತ್ತು ಅರ್ಥಿಂಗ್ ಪರೀಕ್ಷೆಗಳನ್ನು ಪೂರ್ಣಗೊಳಿಸಲು ಪರವಾನಗಿ ಪಡೆದ ಎಲೆಕ್ಟ್ರಿಷಿಯನ್‌ಗಳ ತುರ್ತು ಅಗತ್ಯವಿದೆ.",
+        "locationLabel": "ಹಡಪ್ಸರ್ ಕೈಗಾರಿಕಾ ವಲಯ, ಪುಣೆ",
+        "city": "ಪುಣೆ",
+        "state": "ಮಹಾರಾಷ್ಟ್ರ",
+        "requiredSkills": [
+          "ಪ್ಯಾನಲ್ ವೈರಿಂಗ್",
+          "ಮಲ್ಟಿಮೀಟರ್ ಟೆಸ್ಟಿಂಗ್",
+          "ಎಂಸಿಬಿ ಇನ್‌ಸ್ಟಾಲೇಷನ್"
+        ],
+        "jobType": "ಶಿಫ್ಟ್ ಆಧಾರಿತ",
+        "paymentFrequency": "ದೈನಂದಿನ",
+        "experienceRequired": "೩+ ವರ್ಷಗಳು",
+        "workingHours": "ಬೆಳಿಗ್ಗೆ 9:00 - ಸಂಜೆ 6:00",
+        "instructions": "ಬೆಳಿಗ್ಗೆ 8:45 ರೊಳಗೆ ವೈರ್‌ಮನ್ ಪ್ರಮಾಣಪತ್ರದೊಂದಿಗೆ ಗೇಟ್ ಬಿ ಮೇಲ್ವಿಚಾರಕರನ್ನು ಸಂಪರ್ಕಿಸಿ.",
+        "hash": "fc69f9fcab80a383"
+      },
+      "ta": {
+        "categoryName": "எலக்ட்ரீஷியன்கள்",
+        "employerName": "காவேரி பெசிலிட்டி சர்வீசஸ் (டெமோ)",
+        "title": "தொழிற்சாலை எல்.டி பேனல் பராமரிப்பு எலக்ட்ரீஷியன்கள்",
+        "description": "மின் பகிர்வு பலகைகளை ஆய்வு செய்யவும், எம்.சி.பி-க்களை மாற்றவும் மற்றும் எர்த் சோதனைகளை முடிக்கவும் உரிமம் பெற்ற எலக்ட்ரீஷியன்கள் உடனடியாகத் தேவை.",
+        "locationLabel": "ஹடப்சர் இண்டஸ்ட்ரியல் சோன், புனே",
+        "city": "புனே",
+        "state": "மகாராஷ்டிரா",
+        "requiredSkills": [
+          "பேனல் வயரிங்",
+          "மல்டிமீட்டர் சோதனை",
+          "எம்.சி.பி நிறுவுதல்"
+        ],
+        "jobType": "ஷிப்ட் அடிப்படையிலான வேலை",
+        "paymentFrequency": "தினசரி",
+        "experienceRequired": "3+ ஆண்டுகள்",
+        "workingHours": "காலை 9:00 மணி - மாலை 6:00 மணி",
+        "instructions": "காலை 8:45 மணிக்கு வயர்மேன் சான்றுடன் மேற்பார்வையாளர் கேட் பி-யில் ஆஜராகவும்.",
+        "hash": "16cfef4b08969dba"
+      },
+      "hi": {
+        "categoryName": "इलेक्ट्रीशियन",
+        "employerName": "कावेरी फैसिलिटी सर्विसेज (डेमो)",
+        "title": "औद्योगिक एलटी पैनल मेंटेनेंस इलेक्ट्रीशियन",
+        "description": "डिस्ट्रिब्यूशन बोर्ड का निरीक्षण करने, एमसीबी बदलने और अर्थिंग की जांच पूरी करने के लिए लाइसेंस प्राप्त इलेक्ट्रीशियन की तुरंत आवश्यकता है।",
+        "locationLabel": "हडपसर इंडस्ट्रियल जोन, पुणे",
+        "city": "पुणे",
+        "state": "महाराष्ट्र",
+        "requiredSkills": [
+          "पैनल वायरिंग",
+          "मल्टीमीटर टेस्टिंग",
+          "एमसीबी इंस्टॉलेशन"
+        ],
+        "jobType": "शिफ्ट आधारित",
+        "paymentFrequency": "दैनिक",
+        "experienceRequired": "3+ वर्ष",
+        "workingHours": "सुबह 9:00 - शाम 6:00",
+        "instructions": "वायरमैन प्रमाण के साथ सुबह 8:45 बजे तक सुपरवाइजर गेट बी पर रिपोर्ट करें।",
+        "hash": "16cfef4b08969dba"
+      },
+      "te": {
+        "categoryName": "ఎలక్ట్రిషియన్లు",
+        "employerName": "కావేరి ఫెసిలిటీ సర్వీసెస్ (డెమో)",
+        "title": "ఇండస్ట్రియల్ ఎల్టీ ప్యానెల్ మెయింటెనెన్స్ ఎలక్ట్రిషియన్లు",
+        "description": "డిస్ట్రిబ్యూషన్ బోర్డులను తనిఖీ చేయడానికి, ఎంసీబీలను మార్చడానికి మరియు ఎర్తింగ్ తనిఖీలను పూర్తి చేయడానికి లైసెన్స్ పొందిన ఎలక్ట్రిషియన్లు వెంటనే కావలెను.",
+        "locationLabel": "హడప్సర్ ఇండస్ట్రియల్ జోన్",
+        "city": "పూణే",
+        "state": "మహారాష్ట్ర",
+        "requiredSkills": [
+          "ప్యానెల్ వైరింగ్",
+          "మల్టీమీటర్ టెస్టింగ్",
+          "ఎంసీబీ ఇన్‌స్టాలేషన్"
+        ],
+        "jobType": "షిఫ్ట్-ఆధారిత",
+        "paymentFrequency": "రోజువారీ",
+        "experienceRequired": "3+ సంవత్సరాలు",
+        "workingHours": "ఉదయం 9:00 - సాయంత్రం 6:00",
+        "instructions": "ఉదయం 8:45 కల్లా వైర్‌మెన్ ప్రూఫ్‌తో గేట్ బి సూపర్‌వైజర్‌ను రిపోర్ట్ చేయండి.",
+        "hash": "16cfef4b08969dba"
+      },
+      "ml": {
+        "categoryName": "എൻജിനീയർമാർ / ഇലക്ട്രീഷ്യൻമാർ",
+        "employerName": "കാവേരി ഫെസിലിറ്റി സർവീസസ് (ഡെമോ)",
+        "title": "വ്യവസായ എൽ.ടി പാനൽ അറ്റകുറ്റപ്പണി ഇലക്ട്രീഷ്യൻമാർ",
+        "description": "വിതരണ ബോർഡുകൾ പരിശോധിക്കാനും, എം.സി.ബി മാറ്റാനും, എർത്തിങ് പരിശോധനകൾ പൂർത്തിയാക്കാനും ലൈസൻസുള്ള ഇലക്ട്രീഷ്യൻമാരെ ഉടൻ ആവശ്യമുണ്ട്.",
+        "locationLabel": "ഹഡപ്സർ ഇൻഡസ്ട്രിയൽ സോൺ, പൂനെ",
+        "city": "പൂനെ",
+        "state": "മഹാരാഷ്ട്ര",
+        "requiredSkills": [
+          "പാനൽ വയറിങ്",
+          "മൾട്ടിമീറ്റർ ടെസ്റ്റിങ്",
+          "എം.സി.ബി ഇൻസ്റ്റലേഷൻ"
+        ],
+        "jobType": "ഷിഫ്റ്റ് അടിസ്ഥാനത്തിൽ",
+        "paymentFrequency": "ദിവസേന",
+        "experienceRequired": "3+ വർഷം",
+        "workingHours": "രാവിലെ 9:00 - വൈകുന്നേരം 6:00",
+        "instructions": "വയർമാൻ സർട്ടിഫിക്കറ്റുമായി രാവിലെ 8:45-ന് ഗേറ്റ് ബി സൂപ്പർവൈസർക്ക് മുന്നിൽ റിപ്പോർട്ട് ചെയ്യുക.",
+        "hash": "16cfef4b08969dba"
+      }
+    }
+  },
+  "textTranslations": {
+    "kn": {
+      "2a998db327e7451c2b52": "ರಮೇಶ್ ನಾಯಕ್",
+      "1629b8529117bba82f64": "ಹೋಟೆಲ್ ಸಿಬ್ಬಂದಿ",
+      "c3319ed6483d21d192a9": "ಪೀಣ್ಯ ಸೈಟ್‌ನಲ್ಲಿ 3 ದಿನಗಳಿಂದ ಪಾವತಿ ಬಾಕಿ ಇದೆ"
+    },
+    "hi": {
+      "2a998db327e7451c2b52": "रमेश नाइक",
+      "1629b8529117bba82f64": "होटल स्टाफ",
+      "c3319ed6483d21d192a9": "पीन्या साइट पर 3 दिनों से भुगतान लंबित है"
+    },
+    "te": {
+      "2a998db327e7451c2b52": "రమేష్ నాయక్",
+      "1629b8529117bba82f64": "హోటల్ సిబ్బంది",
+      "c3319ed6483d21d192a9": "పీన్యా సైట్ వద్ద 3 రోజులుగా చెల్లింపు పెండింగ్‌లో ఉంది"
+    },
+    "ta": {
+      "2a998db327e7451c2b52": "ரமேஷ் நாயக்",
+      "1629b8529117bba82f64": "ஹோட்டல் பணியாளர்",
+      "c3319ed6483d21d192a9": "பீனியா தளத்தில் 3 நாட்களாகக் கட்டணம் நிலுவையில் உள்ளது"
+    },
+    "ml": {
+      "2a998db327e7451c2b52": "രമേശ് നായിക്",
+      "1629b8529117bba82f64": "ഹോട്ടൽ സ്റ്റാഫ്",
+      "c3319ed6483d21d192a9": "പീന്യ (Peenya) സൈറ്റിൽ 3 ദിവസമായി പെയ്‌മെന്റ് തീർപ്പാക്കാനുണ്ട്"
+    }
+  }
+}

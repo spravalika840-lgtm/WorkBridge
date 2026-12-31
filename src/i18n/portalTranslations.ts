@@ -1060,7 +1060,7 @@ const pTe: TranslationDict = {
   'ap.newPwdPlaceholder': 'కొత్త పాస్‌వర్డ్ (కనీసం 8 అక్షరాలు)',
 };
 
-export const PORTAL_TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
+export const PORTAL_TRANSLATIONS: Partial<Record<LanguageCode, TranslationDict>> = {
   en: pEn,
   kn: pKn,
   hi: pHi,

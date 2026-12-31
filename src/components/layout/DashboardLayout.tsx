@@ -6,6 +6,7 @@ import { LanguageSelect, LogoutConfirmModal } from '../ui/SessionControls.tsx';
 import { useAuth } from '../../context/AuthContext.tsx';
 import { useLanguage } from '../../context/LanguageContext.tsx';
 import { getDashboardPathForRole } from '../../lib/api.ts';
+import { DynText } from '../../lib/dynamicTranslator.tsx';
 import type { RoleSlug } from '../../../shared/types.ts';
 
 export interface SidebarNavItem {
@@ -43,17 +44,24 @@ export function DashboardLayout({
     return () => window.removeEventListener('wb:request-logout', onRequestLogout);
   }, []);
 
+  // Guard against browser back-button restoring stale authenticated views from bfcache
+  useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted && !user) {
+        navigate('/', { replace: true });
+      }
+    };
+    window.addEventListener('pageshow', onPageShow);
+    return () => window.removeEventListener('pageshow', onPageShow);
+  }, [user, navigate]);
+
   const handleConfirmLogout = async () => {
     setLogoutBusy(true);
-    const wasAdmin =
-      user?.role === 'super_admin' ||
-      user?.role === 'admin' ||
-      user?.role === 'verification_manager' ||
-      user?.role === 'support_manager';
     await logout();
     setLogoutBusy(false);
     setLogoutOpen(false);
-    navigate(wasAdmin ? '/admin-login' : '/', { replace: true });
+    // Redirect ALL 6 roles to the WorkBridge Homepage while keeping language preference intact
+    navigate('/', { replace: true });
   };
 
   const handleSwitchWorkspace = async (nextRole: RoleSlug) => {
@@ -209,7 +217,7 @@ export function DashboardLayout({
             {user && (
               <div className="hidden sm:block text-right shrink-0 pl-2 border-l border-[#E5E7EB]">
                 <p className="text-sm font-semibold text-[#0F172A] truncate max-w-[160px]">
-                  {user.fullName}
+                  <DynText text={user.fullName} mode="name" />
                 </p>
                 <p className="text-xs text-[#6B7280]">
                   {effectiveRole ? t(`role.${effectiveRole}`) : ''}
@@ -217,6 +225,16 @@ export function DashboardLayout({
                 </p>
               </div>
             )}
+            <button
+              type="button"
+              onClick={() => setLogoutOpen(true)}
+              data-testid="top-logout-btn"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs sm:text-sm font-semibold text-red-700 hover:bg-red-600 hover:text-white hover:border-red-600 transition-colors shrink-0"
+              aria-label={t('nav.signOut')}
+            >
+              <LogOut className="w-4 h-4 shrink-0" />
+              <span className="hidden sm:inline">{t('nav.signOut')}</span>
+            </button>
           </div>
         </header>
 

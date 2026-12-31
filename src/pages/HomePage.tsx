@@ -28,6 +28,9 @@ import {
 } from '../components/ui/Primitives.tsx';
 import { useAuth } from '../context/AuthContext.tsx';
 import { useLanguage } from '../context/LanguageContext.tsx';
+import { QuickTestAccountsPanel } from '../components/QuickTestAccountsPanel.tsx';
+import { useJobTranslations } from '../hooks/useJobTranslations.ts';
+import { DynText, useDynamicTranslationStatus } from '../lib/dynamicTranslator.tsx';
 
 interface PublicOverview {
   categories: JobCategory[];
@@ -93,6 +96,14 @@ export function HomePage() {
       .catch(() => setFeedback({ msg: 'Could not load overview data.', type: 'error' }))
       .finally(() => setLoading(false));
   }, []);
+
+  const {
+    translating: jobsTranslating,
+    translateError: jobsTranslateError,
+    getTranslated,
+    retryTranslate,
+  } = useJobTranslations(data?.featuredJobs || []);
+  const dynStatus = useDynamicTranslationStatus();
 
   const filteredJobs = (data?.featuredJobs || []).filter(
     (j) => selectedCat === 'all' || j.categoryId === selectedCat,
@@ -271,6 +282,9 @@ export function HomePage() {
         </div>
       )}
 
+      {/* QUICK TEST ACCOUNTS (SEEDED DB) — dev/demo mode only */}
+      <QuickTestAccountsPanel />
+
       {/* WHY CHOOSE WORKBRIDGE */}
       <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16">
         <div className="text-center max-w-2xl mx-auto">
@@ -353,10 +367,32 @@ export function HomePage() {
                     : 'bg-[#F5F6FA] text-[#374151] hover:bg-[#E5E7EB]'
                 }`}
               >
-                {cat.name}
+                {cat.name ? <DynText text={cat.name} mode="text" /> : ''}
               </button>
             ))}
           </div>
+
+          {(jobsTranslating || jobsTranslateError || dynStatus.error) && (
+            <div className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-[#E5E7EB] bg-[#F5F6FA] px-3.5 py-2 text-xs text-[#374151]">
+              <span>
+                {jobsTranslating
+                  ? t('jobCard.translating')
+                  : `${t('jobCard.translateError')} ${jobsTranslateError || dynStatus.error}`}
+              </span>
+              {(jobsTranslateError || dynStatus.error) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    retryTranslate();
+                    dynStatus.retry();
+                  }}
+                  className="font-semibold text-[#080B55] underline shrink-0"
+                >
+                  {t('jobCard.retryTranslate')}
+                </button>
+              )}
+            </div>
+          )}
 
           {loading ? (
             <LoadingRows count={3} />
@@ -366,6 +402,7 @@ export function HomePage() {
                 <JobCard
                   key={job.id}
                   job={job}
+                  translated={getTranslated(job)}
                   onView={(j) => navigate(`/jobs/${j.id}`)}
                   onApply={handleApply}
                 />
@@ -406,10 +443,10 @@ export function HomePage() {
               </div>
               <div className="min-w-0">
                 <h3 className="font-display text-sm font-bold text-[#0F172A] truncate">
-                  {cat.name}
+                  <DynText text={cat.name} mode="text" />
                 </h3>
                 <p className="mt-1 text-xs text-[#6B7280] line-clamp-2">
-                  {cat.description}
+                  <DynText text={cat.description} mode="text" />
                 </p>
                 <p className="mt-2 text-xs font-medium text-[#17165F] tabular-nums">
                   {t('home.activeOpenings', { count: cat.jobCount || 0 })}
@@ -462,9 +499,13 @@ export function HomePage() {
                       <p className="text-[11px] font-medium text-[#FFC928]">
                         {t('home.bulkTrackerTag')}
                       </p>
-                      <h3 className="font-display text-base font-bold mt-0.5">{bulk.jobTitle}</h3>
+                      <h3 className="font-display text-base font-bold mt-0.5">
+                        <DynText text={bulk.jobTitle} mode="text" />
+                      </h3>
                       <p className="text-xs text-white/70 mt-0.5">
-                        {bulk.employerName} · {bulk.city} · {formatINR(bulk.dailyWage)}{t('jobCard.perDay')}
+                        <DynText text={bulk.employerName} mode="name" /> ·{' '}
+                        <DynText text={bulk.city} mode="name" /> · {formatINR(bulk.dailyWage)}
+                        {t('jobCard.perDay')}
                       </p>
                     </div>
                     <span className="font-mono text-sm font-bold text-[#FFC928] tabular-nums shrink-0">

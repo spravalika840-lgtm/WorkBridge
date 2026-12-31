@@ -1,6 +1,9 @@
 import type { LanguageCode } from '../../shared/types.ts';
 import { EXTRA_TRANSLATIONS } from './extraTranslations.ts';
 import { PORTAL_TRANSLATIONS } from './portalTranslations.ts';
+import { TA_TRANSLATIONS, ML_TRANSLATIONS } from './taMlTranslations.ts';
+import { NEW_FEATURES_TRANSLATIONS } from './newFeaturesTranslations.ts';
+import { JOB_CARD_AND_DEMO_TRANSLATIONS } from './jobCardAndDemoTranslations.ts';
 
 export interface LanguageOption {
   code: LanguageCode;
@@ -14,6 +17,8 @@ export const LANGUAGES: LanguageOption[] = [
   { code: 'kn', label: 'Kannada', nativeLabel: 'ಕನ್ನಡ', speechLocale: 'kn-IN' },
   { code: 'hi', label: 'Hindi', nativeLabel: 'हिन्दी', speechLocale: 'hi-IN' },
   { code: 'te', label: 'Telugu', nativeLabel: 'తెలుగు', speechLocale: 'te-IN' },
+  { code: 'ta', label: 'Tamil', nativeLabel: 'தமிழ்', speechLocale: 'ta-IN' },
+  { code: 'ml', label: 'Malayalam', nativeLabel: 'മലയാളം', speechLocale: 'ml-IN' },
 ];
 
 type TranslationDict = Record<string, string>;
@@ -922,11 +927,52 @@ const te: TranslationDict = {
   'voice.unknown': 'ఆదేశం అర్థం కాలేదు. పనులు వెతకండి, డాష్‌బోర్డ్, హాజరు లేదా వేతనం అని చెప్పండి.',
 };
 
+const enMerged: TranslationDict = {
+  ...en,
+  ...EXTRA_TRANSLATIONS.en,
+  ...PORTAL_TRANSLATIONS.en,
+  ...NEW_FEATURES_TRANSLATIONS.en,
+  ...JOB_CARD_AND_DEMO_TRANSLATIONS.en,
+};
+
 export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
-  en: { ...en, ...EXTRA_TRANSLATIONS.en, ...PORTAL_TRANSLATIONS.en },
-  kn: { ...en, ...EXTRA_TRANSLATIONS.en, ...PORTAL_TRANSLATIONS.en, ...kn, ...EXTRA_TRANSLATIONS.kn, ...PORTAL_TRANSLATIONS.kn },
-  hi: { ...en, ...EXTRA_TRANSLATIONS.en, ...PORTAL_TRANSLATIONS.en, ...hi, ...EXTRA_TRANSLATIONS.hi, ...PORTAL_TRANSLATIONS.hi },
-  te: { ...en, ...EXTRA_TRANSLATIONS.en, ...PORTAL_TRANSLATIONS.en, ...te, ...EXTRA_TRANSLATIONS.te, ...PORTAL_TRANSLATIONS.te },
+  en: enMerged,
+  kn: {
+    ...enMerged,
+    ...kn,
+    ...EXTRA_TRANSLATIONS.kn,
+    ...PORTAL_TRANSLATIONS.kn,
+    ...NEW_FEATURES_TRANSLATIONS.kn,
+    ...JOB_CARD_AND_DEMO_TRANSLATIONS.kn,
+  },
+  hi: {
+    ...enMerged,
+    ...hi,
+    ...EXTRA_TRANSLATIONS.hi,
+    ...PORTAL_TRANSLATIONS.hi,
+    ...NEW_FEATURES_TRANSLATIONS.hi,
+    ...JOB_CARD_AND_DEMO_TRANSLATIONS.hi,
+  },
+  te: {
+    ...enMerged,
+    ...te,
+    ...EXTRA_TRANSLATIONS.te,
+    ...PORTAL_TRANSLATIONS.te,
+    ...NEW_FEATURES_TRANSLATIONS.te,
+    ...JOB_CARD_AND_DEMO_TRANSLATIONS.te,
+  },
+  ta: {
+    ...enMerged,
+    ...TA_TRANSLATIONS,
+    ...NEW_FEATURES_TRANSLATIONS.ta,
+    ...JOB_CARD_AND_DEMO_TRANSLATIONS.ta,
+  },
+  ml: {
+    ...enMerged,
+    ...ML_TRANSLATIONS,
+    ...NEW_FEATURES_TRANSLATIONS.ml,
+    ...JOB_CARD_AND_DEMO_TRANSLATIONS.ml,
+  },
 };
 
 export function translate(

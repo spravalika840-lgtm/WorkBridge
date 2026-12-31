@@ -22,8 +22,8 @@ import {
   Calendar,
   Volume2,
 } from 'lucide-react';
-import type { JobPosting, PaymentRecord } from '../../../shared/types.ts';
-import { formatDate, formatINR } from '../../lib/api.ts';
+import type { JobPosting, PaymentRecord, TranslatedJobFields } from '../../../shared/types.ts';
+import { formatDate, formatDateLocale, formatINR } from '../../lib/api.ts';
 import { useLanguage } from '../../context/LanguageContext.tsx';
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -380,6 +380,7 @@ export function getJobImageUrl(categoryId: string): string {
 
 export function JobCard({
   job,
+  translated,
   onView,
   onApply,
   onExplain,
@@ -387,78 +388,94 @@ export function JobCard({
   compact = false,
 }: {
   job: JobPosting;
+  translated?: TranslatedJobFields;
   onView: (job: JobPosting) => void;
   onApply: (job: JobPosting) => void;
   onExplain?: (job: JobPosting) => void;
   applied?: boolean;
   compact?: boolean;
 }) {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
+  const displayCategory = translated?.categoryName || job.categoryName;
+  const displayEmployer = translated?.employerName || job.employerName;
+  const displayTitle = translated?.title || job.title;
+  const displayLocation = translated?.locationLabel || job.locationLabel;
+  const displaySkills = translated?.requiredSkills || job.requiredSkills;
+  const jobTypeKey = `jobCard.jobType_${job.jobType}`;
+  const localizedJobType =
+    translated?.jobType ||
+    (t(jobTypeKey) !== jobTypeKey ? t(jobTypeKey) : job.jobType);
+
   return (
-    <article className="group flex flex-col rounded-xl bg-white border border-[#E5E7EB] overflow-hidden transition-shadow duration-200 hover:shadow-md">
+    <article className="group flex flex-col rounded-xl bg-white border border-[#E5E7EB] overflow-hidden transition-shadow duration-200 hover:shadow-md h-full">
       {!compact && (
-        <div className="relative h-36 w-full overflow-hidden bg-[#080B55]">
+        <div className="relative h-36 w-full overflow-hidden bg-[#080B55] shrink-0">
           <img
             src={getJobImageUrl(job.categoryId)}
-            alt={job.title}
+            alt={displayTitle}
             referrerPolicy="no-referrer"
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#080B55]/80 via-[#080B55]/20 to-transparent" />
-          <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-xs text-white/95">
-            <span className="font-medium truncate">{job.categoryName}</span>
+          <div className="absolute inset-0 bg-gradient-to-t from-[#080B55]/85 via-[#080B55]/25 to-transparent" />
+          <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between gap-2 text-xs text-white/95">
+            <span className="font-semibold truncate min-w-0">{displayCategory}</span>
             {job.isUrgent && (
-              <span className="font-semibold text-[#FFC928] shrink-0">{t('jobCard.urgentHiring')}</span>
+              <span className="font-bold text-[#FFC928] shrink-0 whitespace-nowrap">
+                {t('jobCard.urgentHiring')}
+              </span>
             )}
           </div>
         </div>
       )}
-      <div className="flex flex-1 flex-col p-5">
-        <div className="flex items-center gap-1.5 text-xs text-[#6B7280]">
-          <span className="truncate font-medium text-[#17165F]">{job.employerName}</span>
+      <div className="flex flex-1 flex-col p-5 min-w-0">
+        <div className="flex items-center gap-1.5 text-xs text-[#6B7280] min-w-0">
+          <span className="truncate font-medium text-[#17165F] min-w-0">{displayEmployer}</span>
           {job.employerVerified && (
             <>
-              <span aria-hidden="true">·</span>
-              <span className="text-[#16A34A] font-medium shrink-0">{t('jobCard.verified')}</span>
+              <span aria-hidden="true" className="shrink-0">·</span>
+              <span className="text-[#16A34A] font-semibold shrink-0 whitespace-nowrap">
+                {t('jobCard.verified')}
+              </span>
             </>
           )}
         </div>
-        <h3 className="mt-1.5 font-display text-base font-bold text-[#0F172A] leading-snug line-clamp-2">
-          {job.title}
+        <h3 className="mt-1.5 font-display text-base font-bold text-[#0F172A] leading-snug line-clamp-2 min-h-[2.75rem]">
+          {displayTitle}
         </h3>
         <div className="mt-3 space-y-1.5 text-xs text-[#6B7280]">
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 min-w-0">
             <MapPin className="w-3.5 h-3.5 shrink-0 text-[#17165F]" />
-            <span className="truncate">{job.locationLabel}</span>
+            <span className="truncate min-w-0">{displayLocation}</span>
           </div>
-          <div className="flex items-center gap-3">
-            <span className="inline-flex items-center gap-1 tabular-nums">
-              <Users className="w-3.5 h-3.5 text-[#17165F]" />
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="inline-flex items-center gap-1 tabular-nums whitespace-nowrap">
+              <Users className="w-3.5 h-3.5 text-[#17165F] shrink-0" />
               {job.vacancies} {t('jobCard.vacancies')}
             </span>
-            <span className="inline-flex items-center gap-1">
-              <Clock className="w-3.5 h-3.5 text-[#17165F]" />
-              {job.jobType}
+            <span className="inline-flex items-center gap-1 min-w-0">
+              <Clock className="w-3.5 h-3.5 text-[#17165F] shrink-0" />
+              <span className="truncate">{localizedJobType}</span>
             </span>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 min-w-0">
             <Calendar className="w-3.5 h-3.5 shrink-0 text-[#17165F]" />
-            <span className="truncate">
-              {formatDate(job.startDate)} – {formatDate(job.endDate)}
+            <span className="truncate min-w-0">
+              {formatDateLocale(job.startDate, lang)} – {formatDateLocale(job.endDate, lang)}
             </span>
           </div>
         </div>
-        <p className="mt-3 text-xs text-[#6B7280] line-clamp-1">
-          {t('jobCard.skills')} {job.requiredSkills.join(' · ')}
+        <p className="mt-3 text-xs text-[#6B7280] line-clamp-2 leading-relaxed">
+          <span className="font-medium text-[#374151]">{t('jobCard.skills')}</span>{' '}
+          {displaySkills.join(' · ')}
         </p>
         <div className="mt-auto pt-4 flex items-center justify-between gap-2 border-t border-[#F1F5F9]">
-          <div>
-            <p className="font-display text-lg font-bold text-[#080B55] tabular-nums">
+          <div className="min-w-0">
+            <p className="font-display text-lg font-bold text-[#080B55] tabular-nums whitespace-nowrap">
               {formatINR(job.dailyWage)}
               <span className="text-xs font-normal text-[#6B7280]"> {t('jobCard.perDay')}</span>
             </p>
-            <p className="text-[11px] text-[#6B7280]">
-              {t('jobCard.posted')} {formatDate(job.postedAt)}
+            <p className="text-[11px] text-[#6B7280] truncate">
+              {t('jobCard.posted')} {formatDateLocale(job.postedAt, lang)}
             </p>
           </div>
           {onExplain && (
@@ -477,7 +494,7 @@ export function JobCard({
           <button
             type="button"
             onClick={() => onView(job)}
-            className="rounded-lg border border-[#E5E7EB] px-3 py-2 text-xs font-semibold text-[#080B55] hover:bg-[#F5F6FA] transition-colors whitespace-nowrap"
+            className="rounded-lg border border-[#E5E7EB] px-2.5 py-2 text-xs font-semibold text-[#080B55] hover:bg-[#F5F6FA] transition-colors truncate"
           >
             {t('jobCard.viewDetails')}
           </button>
@@ -485,7 +502,7 @@ export function JobCard({
             type="button"
             onClick={() => onApply(job)}
             disabled={applied}
-            className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
+            className={`rounded-lg px-2.5 py-2 text-xs font-semibold transition-colors truncate ${
               applied
                 ? 'bg-[#E5E7EB] text-[#6B7280] cursor-not-allowed'
                 : 'bg-[#FFC928] text-[#080B55] hover:bg-[#F0B810]'
